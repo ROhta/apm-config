@@ -5,7 +5,7 @@
 //
 // - 共通ファイルのひな形を写す
 // - コミット SHA で固定した apm-config への参照を、参照先の中身が変わったときだけ HEAD へ進める
-// - 参照を進めたら、apm.lock.yaml と pnpm-lock.yaml を作り直す（PATH に apm と pnpm が必要）
+// - 参照を進めたら、apm.lock.yaml と pnpm-lock.yaml を作り直す（PATH に apm と mise が必要）
 import {execFileSync, spawnSync} from "node:child_process"
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs"
 import {dirname, join, resolve} from "node:path"
@@ -114,7 +114,9 @@ export const sync = (source, consumer) => {
 				isOutdated(source, sha, path) ? `${prefix}${head}${separator}${path}` : ref,
 		)
 		if (write(file, updated)) {
-			run(join(consumer, dirname(file)), "pnpm", "install", "--lockfile-only", "--ignore-scripts")
+			// pnpm の版は package.json の場所で決まる。ルートの mise.toml に pnpm がないリポジトリもある
+			const install = ["pnpm", "install", "--lockfile-only", "--ignore-scripts"]
+			run(join(consumer, dirname(file)), "mise", "exec", "node", "pnpm", "--", ...install)
 		}
 	}
 }
