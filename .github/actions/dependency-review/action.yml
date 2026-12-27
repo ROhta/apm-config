@@ -1,0 +1,9 @@
+name: "Dependency Review"
+description: "PR が追加する依存の脆弱性を検査する（事前の checkout は不要）"
+
+# 再利用ワークフローにすると必須チェックの名前が変わるため、composite action にしている
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
