@@ -19,9 +19,9 @@ runs:
   using: "composite"
   steps:
     # mise 本体の版は pnpm の取得とロックファイルの解釈に影響するため固定する
-    - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+    - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       with:
-        version: 2026.7.14
+        version: 2026.12.18
         install_args: "node pnpm"
         working_directory: ${{ inputs.mise-directory }}
     - name: Get pnpm store directory
