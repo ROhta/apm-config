@@ -54,6 +54,7 @@ beforeEach(() => {
 	for (const name of ["PULL_REQUEST_TEMPLATE.md", "release.yml", "copilot-instructions.md"]) {
 		put(source, `${templates}/${name}`, `${name}\n`)
 	}
+	put(source, `${templates}/mise-apm.toml`, "[tasks.apm-sync]\n")
 	put(source, `${templates}/gitignore-apm.txt`, BLOCK)
 	put(source, ".github/actions/setup/action.yml", "v1")
 	put(source, ".github/workflows/reusable-stale.yml", "v1")
@@ -108,7 +109,7 @@ test("指示が変わると apm のロックを更新する", () => {
 
 	sync(source, consumer)
 
-	assert.match(readFileSync(calls, "utf8"), /^apm update --yes @consumer-\d+\napm compile @consumer-\d+\napm install @consumer-\d+\n$/)
+	assert.match(readFileSync(calls, "utf8"), /^apm update --yes @consumer-\d+\napm compile @consumer-\d+\napm install --no-frozen @consumer-\d+\n$/)
 })
 
 test("SHA で固定した apm.yml の参照も進める", () => {
@@ -143,6 +144,7 @@ test("2 回目の同期では何も変わらない", () => {
 
 	assert.equal(git(consumer, "status", "--porcelain"), "")
 	assert.equal(read(".github/release.yml"), "release.yml\n")
+	assert.equal(read(".config/mise/conf.d/apm-config.toml"), "[tasks.apm-sync]\n")
 })
 
 test("ロックから apm-config を読み取れなければ失敗する", () => {
