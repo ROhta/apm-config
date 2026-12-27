@@ -1,18 +1,10 @@
 #!/usr/bin/env node
 // apm-config の内容を、利用側リポジトリの作業ツリーへ反映する。コミットと PR の作成は呼び出し側が行う。
-//
-//   node scripts/sync-consumer.mjs <利用側のディレクトリ>
-//
-// - 共通ファイルのひな形を写す
-// - コミット SHA で固定した apm-config への参照を、参照先の中身が変わったときだけ HEAD へ進める
-// - 参照を進めたら、apm.lock.yaml と pnpm-lock.yaml を作り直す（PATH に apm と mise が必要）
+// 共通ファイルのひな形を写し、SHA で固定した参照は中身が変わったときだけ HEAD へ進める（PATH に apm と mise が必要）。
 import {execFileSync, spawnSync} from "node:child_process"
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs"
 import {dirname, join, resolve} from "node:path"
 
-const SOURCE = resolve(import.meta.dirname, "..")
-const TEMPLATES = "base/.apm/skills/common-files/templates"
-const SHA = "[0-9a-f]{40}"
 
 const git = (cwd, ...args) => execFileSync("git", args, {cwd, encoding: "utf8"}).trim()
 const gitSucceeds = (cwd, ...args) => spawnSync("git", args, {cwd, stdio: "ignore"}).status === 0
@@ -45,7 +37,6 @@ export const mergeGitignore = (current, block) => {
 export const gitignoreBlock = (template, usesSpeckit) =>
 	usesSpeckit ? template.replace(/^\.claude\/skills\/$/m, ".claude/skills/*\n!.claude/skills/speckit-*/") : template
 
-/** apm.lock.yaml から apm-config のパッケージと、解決済みの SHA を取り出す */
 export const lockedPackages = (lock) =>
 	lock
 		.split(/^- (?=repo_url:)/m)
@@ -65,15 +56,15 @@ export const sync = (source, consumer) => {
 		console.log(`更新: ${file}`)
 		return true
 	}
-	const template = (name) => readFileSync(join(source, TEMPLATES, name), "utf8")
+	const template = (name) => readFileSync(join(source, "base/.apm/skills/common-files/templates", name), "utf8")
 	const tracked = (...patterns) => git(consumer, "ls-files", "--", ...patterns).split("\n").filter(Boolean)
-	// pattern は「前置き」「パス」「区切り」「SHA」の順にキャプチャする
 	const bump = (file, pattern) =>
 		write(
 			file,
-			read(file).replaceAll(pattern, (ref, prefix, path, separator, sha) =>
-				isOutdated(source, sha, path) ? `${prefix}${path}${separator}${head}` : ref,
-			),
+			read(file).replaceAll(pattern, (ref, ...rest) => {
+				const {path, sha} = rest.at(-1)
+				return isOutdated(source, sha, path) ? ref.replace(sha, head) : ref
+			}),
 		)
 
 	for (const name of ["PULL_REQUEST_TEMPLATE.md", "release.yml", "copilot-instructions.md"]) {
@@ -90,10 +81,10 @@ export const sync = (source, consumer) => {
 	)
 
 	for (const file of tracked(".github/workflows/*.yml", ".github/workflows/*.yaml")) {
-		bump(file, new RegExp(`(ROhta/apm-config/)([^@\\s]+)(@)(${SHA})`, "gi"))
+		bump(file, /ROhta\/apm-config\/(?<path>[^@\s]+)@(?<sha>[0-9a-f]{40})/gi)
 	}
 
-	const manifestChanged = bump("apm.yml", new RegExp(`(ROhta/apm-config/)([^#\\s]+)(#)(${SHA})`, "gi"))
+	const manifestChanged = bump("apm.yml", /ROhta\/apm-config\/(?<path>[^#\s]+)#(?<sha>[0-9a-f]{40})/gi)
 	const packages = lockedPackages(read("apm.lock.yaml"))
 	if (packages.length === 0 || packages.some(({sha, path}) => !sha || !path)) {
 		throw new Error("apm.lock.yaml から apm-config の解決済み SHA を読み取れない")
@@ -107,13 +98,7 @@ export const sync = (source, consumer) => {
 	}
 
 	for (const file of tracked("package.json", "**/package.json")) {
-		const content = read(file)
-		const updated = content.replace(
-			new RegExp(`(github:ROhta/apm-config#)(${SHA})(&path:/)([^"]+)`, "i"),
-			(ref, prefix, sha, separator, path) =>
-				isOutdated(source, sha, path) ? `${prefix}${head}${separator}${path}` : ref,
-		)
-		if (write(file, updated)) {
+		if (bump(file, /github:ROhta\/apm-config#(?<sha>[0-9a-f]{40})&path:\/(?<path>[^"]+)/gi)) {
 			// pnpm の版は package.json の場所で決まる。ルートの mise.toml に pnpm がないリポジトリもある
 			const install = ["pnpm", "install", "--lockfile-only", "--ignore-scripts"]
 			run(join(consumer, dirname(file)), "mise", "exec", "node", "pnpm", "--", ...install)
@@ -121,8 +106,9 @@ export const sync = (source, consumer) => {
 	}
 }
 
+// 利用側が Node を入れていないとランナーの古い Node で動き、import.meta.main が無いことがある
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
 	const consumer = process.argv[2]
 	if (!consumer) throw new Error("使い方: node scripts/sync-consumer.mjs <利用側のディレクトリ>")
-	sync(SOURCE, resolve(consumer))
+	sync(resolve(import.meta.dirname, ".."), resolve(consumer))
 }
