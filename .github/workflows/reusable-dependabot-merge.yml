@@ -29,17 +29,33 @@ jobs:
       # ただし action は target を超える更新の拒否でも失敗するため、outcome だけを条件にすると
       # target: minor の制約を迂回して major をマージしてしまう。更新種別を独立に取得し、
       # minor / patch のみを許可する allowlist で判定する
-      - id: metadata
-        if: steps.auto-merge.outcome == 'failure'
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      #
+      # 更新種別は Dependabot の署名済みコミットのメッセージから読む。dependabot/fetch-metadata は、
+      # 使えるアクションを制限しているリポジトリで許可されず、ワークフロー全体が起動しなくなるため使わない。
+      # セキュリティ更新には種別がないため、「from A to B」のメジャー版が同じかで判定する。
+      # どちらでも確かめられない依存が一つでもあればマージしない
       - name: 直接マージへのフォールバック
-        if: >-
-          steps.auto-merge.outcome == 'failure'
-          && contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
+        if: steps.auto-merge.outcome == 'failure'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: gh pr merge --squash "${{ github.event.pull_request.number }}"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          allowed=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/commits?per_page=100" --jq '
+            [.[] | select(.author.login == "dependabot[bot]" and .commit.verification.verified) | .commit.message] | join("\n")
+            | [scan("(?m)^- dependency-name: ")] as $names
+            | [scan("(?m)^  update-type: (\\S+)")[0]] as $types
+            | [scan("(?m)^(?:Bumps|Updates) .* from v?([0-9]+)[^ ]* to v?([0-9]+)")] as $versions
+            | ($names | length) > 0
+              and ($types | all(. == "version-update:semver-minor" or . == "version-update:semver-patch"))
+              and (($names | length) == ($types | length)
+                or (($names | length) == ($versions | length) and ($versions | all(.[0] == .[1]))))')
+          if [ "$allowed" = "true" ]; then
+            gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_NUMBER"
+          else
+            echo "minor / patch と確認できないためマージしない"
+          fi
 
   # Dependabot PR に Dependabot 以外がコミットを追加した場合は自動マージ予約を解除し、人手レビューに戻す
   # (依存定義ファイルはコードオーナー不在のため、予約が残ると人のコミットが無レビューでマージされる)
