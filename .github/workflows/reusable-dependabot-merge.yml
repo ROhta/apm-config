@@ -8,6 +8,8 @@ name: Reusable Dependabot Auto Merge
 on:
   workflow_call:
 
+permissions: {}
+
 jobs:
   auto-merge:
     if: >-
@@ -24,17 +26,10 @@ jobs:
         with:
           use-github-auto-merge: true
           target: "minor"
-      # 必須チェックが全て完走した後に auto-merge の予約 API が呼ばれると
-      # GitHub は「予約不要」として拒否する (unstable status) ため、直接マージにフォールバックする。
-      # ただし action は target を超える更新の拒否でも失敗するため、outcome だけを条件にすると
-      # target: minor の制約を迂回して major をマージしてしまう。更新種別を独立に取得し、
-      # minor / patch のみを許可する allowlist で判定する
-      #
-      # 更新種別は Dependabot の署名済みコミットのメッセージから読む。dependabot/fetch-metadata は、
-      # 使えるアクションを制限しているリポジトリで許可されず、ワークフロー全体が起動しなくなるため使わない。
-      # セキュリティ更新には種別がないため、「from A to B」のメジャー版が同じかで判定する。
-      # どちらでも確かめられない依存が一つでもあればマージしない
-      # Dependabot の署名済みでないコミットが一つでも混ざる場合 (一覧が 100 件で切れた場合も含む) もマージしない
+      # 必須チェックの完走後は auto-merge の予約が拒否されるため、直接マージする。
+      # action は major の拒否でも失敗するので、全コミットが Dependabot の署名済みで、全依存が minor / patch と
+      # 確かめられる場合に限る。種別のないセキュリティ更新は「from A to B」のメジャー版で判定する。
+      # dependabot/fetch-metadata は、アクションを制限しているリポジトリで起動に失敗するため使わない
       - name: 直接マージへのフォールバック
         if: steps.auto-merge.outcome == 'failure'
         env:
@@ -60,8 +55,7 @@ jobs:
             echo "minor / patch と確認できないためマージしない"
           fi
 
-  # Dependabot PR に Dependabot 以外がコミットを追加した場合は自動マージ予約を解除し、人手レビューに戻す
-  # (依存定義ファイルはコードオーナー不在のため、予約が残ると人のコミットが無レビューでマージされる)
+  # 依存定義ファイルにはコードオーナーがいないため、予約が残ると人のコミットが無レビューでマージされる
   disable-auto-merge:
     if: >-
       github.event.action == 'synchronize'
@@ -72,10 +66,7 @@ jobs:
       pull-requests: write
       contents: write
     steps:
-      # Update branch (GitHub 上での main 取り込み) は内容の修正ではないため予約を維持する。
-      # PR の全コミット (base との差分) が GitHub 上で作成 (committer: web-flow) され、かつ
-      # マージコミット以外が Dependabot 作成の場合のみ許可する。
-      # ローカルからの push・amend・rebase・ブラウザ編集は解除対象。比較に失敗した場合も安全側に倒して解除する
+      # Update branch による main の取り込みだけなら予約を維持し、判定できない場合は解除する
       - name: 自動マージ予約の解除
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -84,7 +75,6 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          # 一覧が打ち切られた (total_commits と件数が不一致) 場合や署名未検証のコミットがある場合も解除対象
           unexpected=$(gh api "repos/$GH_REPO/compare/$BASE_REF...$HEAD_SHA" --jq '
             if .total_commits != (.commits | length) then "truncated" else
             [.commits[] | select(

@@ -1,6 +1,6 @@
 ---
 name: common-files
-description: PR テンプレート・release.yml・Copilot 向けスタブ・mise の apm タスク・.gitignore の APM 部分の、共通のひな形。新しいリポジトリの初期設定や、共通ファイルを直したいときに使う。
+description: PR テンプレート・release.yml・Copilot 向けスタブ・mise の共通タスク・.gitignore の共通部分の、共通のひな形。新しいリポジトリの初期設定や、共通ファイルを直したいときに使う。
 ---
 
 # 共通ファイルを揃える

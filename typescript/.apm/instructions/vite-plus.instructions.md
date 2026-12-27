@@ -16,12 +16,13 @@ applyTo: "**/{package.json,pnpm-workspace.yaml,vite.config.*,tsconfig*.json,*.ts
 整形・lint の土台と tsconfig の共通値は、apm-config の `packages/toolchain-config` を基準とする。値を変えたい場合は、まず全リポジトリに当てはまるかを考え、当てはまるなら apm-config を直す。
 
 ```ts
-import {fmt, lint} from "@rohta/toolchain-config/vite"
+import {fmt, lint, staged} from "@rohta/toolchain-config/vite"
 import {defineConfig} from "vite-plus"
 
 export default defineConfig({
 	lint: {...lint, ignorePatterns: [...lint.ignorePatterns, "dist/**"]},
 	fmt: {...fmt, ignorePatterns: [...fmt.ignorePatterns, "dist/"]},
+	staged,
 })
 ```
 

@@ -1,22 +1,24 @@
 name: apm-update
 on:
   schedule:
-    - cron: "0 0 * * 1"     # 毎週月曜 00:00 UTC
+    - cron: "0 0 * * 1"
   workflow_dispatch: {}
+permissions: {}
+
 concurrency:
   group: apm-update
   cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
-    # least-privilege: このジョブでのみ必要な権限を付与する
     permissions:
-      contents: write       # 更新した pin (apm.yml) をコミットするため
-      pull-requests: write  # peter-evans/create-pull-request が PR を作成するため
+      contents: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false   # GITHUB_TOKEN を git config に永続化させない（トークン漏えい面の縮小）
+          persist-credentials: false
 
       - name: Snapshot current manifest
         run: cp mcp-toolkit/apm.yml "$RUNNER_TEMP/mcp-before.apm.yml"
@@ -31,11 +33,11 @@ jobs:
         run: ./scripts/apm-pins.sh render-body "$RUNNER_TEMP/mcp-before.apm.yml" > "$RUNNER_TEMP/apm-pr-body.md"
 
       - name: Create or update PR
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03   # v8.1.4
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           branch: chore/apm-deps-update
           delete-branch: true
-          sign-commits: true          # GitHub API 経由でコミットを作成し verified 署名（秘密鍵不要）
+          sign-commits: true
           title: "chore(deps): MCP の pin を更新"
           body-path: ${{ runner.temp }}/apm-pr-body.md
           labels: dependencies

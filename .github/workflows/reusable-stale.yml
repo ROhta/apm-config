@@ -3,6 +3,8 @@ name: Reusable Stale
 on:
   workflow_call:
 
+permissions: {}
+
 jobs:
   close-issues:
     runs-on: ubuntu-latest
