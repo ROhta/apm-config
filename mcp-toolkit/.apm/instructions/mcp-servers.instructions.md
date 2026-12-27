@@ -37,7 +37,7 @@ self-defined でも auto-trust される。`--trust-transitive-mcp` は不要 (�
 
 再現性確保のため、各サーバーの具体バージョン / コミット SHA によるピンは
 **mcp-toolkit 側で一元管理** する (`@latest` や git ブランチ HEAD は使わない)。
-pin を更新するときは本リポジトリではなく apm-config を編集し、`apm update` で取り込む。
+pin を更新するときは本リポジトリではなく apm-config を編集する。同期ワークフローの更新 PR で各リポジトリに届く。
 これにより、従来リポジトリごとに pin がドリフトしていた問題を解消する。
 
 ## 開発者の前提条件
@@ -51,7 +51,7 @@ deepwiki は認証不要のホスト型リモート MCP のため追加ランタ
 
 ## サーバーの追加・削除・pin 更新
 
-共通セットの変更は apm-config/mcp-toolkit で行い、本リポジトリで `apm update` を実行する。
+共通セットの変更は apm-config/mcp-toolkit で行う。同期ワークフローの更新 PR で本リポジトリに届く。
 リポジトリ固有サーバーを足す場合は `apm.yml` の `dependencies.mcp` を編集して `apm install` する。
 
 ### 登録方式: APM レジストリ優先、担保できない場合のみ self-defined
