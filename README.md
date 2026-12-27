@@ -1,9 +1,13 @@
 # apm-config
 
-ROhta の各リポジトリで共通する [APM](https://microsoft.github.io/apm/) 設定
-（AI エージェント向け instructions・MCP サーバー・依存 pin）を一元管理する
-カタログ型リポジトリ。各 consumer リポジトリは `apm.yml` の `dependencies.apm`
-から、必要なサブパッケージだけをサブパス参照する。
+ROhta の各リポジトリに対するプラットフォームエンジニアリングを担い、開発のゴールデンパス（推奨する標準の進め方）を提供するリポジトリ。
+AI エージェント向けの指示と MCP サーバー、lint・型の設定、CI、共通ファイルのひな形をここで一元管理し、各リポジトリ（consumer）へ配信する。
+
+- 共通の指示や設定を変えたいときは、consumer ではなくここを直す。ここでの変更は consumer 全体の開発に影響する。
+- 特定のリポジトリにしか当てはまらない指示や設定は、ここに置かず、そのリポジトリに書く。
+
+AI エージェント向けのファイルは [APM](https://microsoft.github.io/apm/) で配信し、各 consumer は `apm.yml` の
+`dependencies.apm` から、必要なサブパッケージだけをサブパス参照する。
 
 ## 構成（レイヤー別サブパッケージ）
 
