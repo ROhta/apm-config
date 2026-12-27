@@ -9,10 +9,10 @@ applyTo: "apm.yml"
 
 `apm.yml` の `dependencies.apm` がこのリポジトリで使う APM 依存パッケージの Source of Truth。扱える形態は 2 種類:
 
-- **プラグイン bundle**: Skills (SKILL.md) / commands / prompts / hooks / instructions / agents 等を 1 リポジトリにまとめたもの (例: `obra/superpowers`)
+- **プラグイン bundle**: Skills (SKILL.md) / commands / prompts / hooks / instructions / agents 等を 1 リポジトリにまとめたもの (例: `obra/superpowers`)。`<owner>/<repo>/skills` のようにサブディレクトリを指定すると、その中だけを取り込める
 - **単一プリミティブ (virtual file)**: 既存リポジトリ内の特定の `*.instructions.md` / `*.prompt.md` / `SKILL.md` などを 1 ファイル単位で取り込むもの (例: `github/awesome-copilot/instructions/code-review-generic.instructions.md`)
 
-`apm install` を実行すると、ここに宣言された依存が `apm_modules/` にダウンロードされ、各ターゲット向けに `.claude/rules/`, `.claude/skills/`, `.claude/commands/`, `.claude/hooks/`, `.agents/skills/`, `.github/instructions/`, `.github/prompts/`, `.github/hooks/` 等へ展開される (内容に応じて配信先が変わる)。Codex 向けには専用の配信先を持たない代わりに、`apm compile` 時に instructions / skills 内容が `AGENTS.md` に組み込まれる。
+`apm install` を実行すると、ここに宣言された依存が `apm_modules/` にダウンロードされ、各ターゲット向けに `.claude/rules/`, `.claude/skills/`, `.claude/commands/`, `.claude/hooks/`, `.agents/skills/`, `.github/instructions/`, `.github/prompts/`, `.github/hooks/` 等へ展開される (内容に応じて配信先が変わる)。Codex 向けの Skills は `.agents/skills/` に展開され、instructions は `apm compile` が `AGENTS.md` に組み込む。
 
 ## 現在どのプラグインを使っているか
 
@@ -33,7 +33,7 @@ applyTo: "apm.yml"
 dependencies:
   apm:
     - github/awesome-copilot/instructions/code-review-generic.instructions.md#5b049e4e196c10aab8ddfd9e492323d08cf985b0
-    - obra/superpowers#f2cbfbefebbfef77321e4c9abc9e949826bea9d7
+    - obra/superpowers/skills#522986dabe61efd8bee711a6ffe30df679cf6195
     - ROhta/apm-config/base#main   # 共通パッケージは lock コミット運用なら #main 可
 ```
 
@@ -74,7 +74,7 @@ apm install <owner>/<repo>/<path-to-file>.<ext>.md#<sha>
 | パス                          | 由来                                                                         |
 | ----------------------------- | ---------------------------------------------------------------------------- |
 | `apm_modules/<owner>/<repo>/` | 依存のソースコピー (cache)                                                   |
-| `.claude/rules/`              | Claude Code 用 instructions (virtual file の `*.instructions.md` 等の展開先) |
+| `.claude/rules/`              | Claude Code 用 instructions のうち、対象パスを絞ったもの (常時適用のものは `AGENTS.md` へ) |
 | `.claude/skills/`             | Claude Code Skills (SKILL.md)                                                |
 | `.agents/skills/`             | クロスクライアント Skills (Cursor / Codex / Gemini 等が読む)                 |
 | `.claude/commands/`           | Claude Code スラッシュコマンド                                               |

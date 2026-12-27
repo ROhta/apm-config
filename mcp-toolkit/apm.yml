@@ -1,5 +1,5 @@
 name: apm-config-mcp-toolkit
-version: 1.4.7
+version: 1.5.0
 description: 共通開発ツール MCP（context7 / serena / chrome-devtools / deepwiki）の pin を一元管理
 author: ROhta
 license: GPL-3.0-or-later
@@ -12,7 +12,7 @@ includes: auto
 dependencies:
   mcp:
     # すべて self-defined の直接定義（depth 1 で auto-trust）。版は scripts/apm-pins.sh が追従する。
-    # chrome-devtools: 上流プラグインは Agent Plugins 形式で apm 0.35 が Claude / Codex に展開しないため MCP のみ定義
+    # chrome-devtools: 上流プラグインは Agent Plugins 形式で apm が Claude / Codex に展開しないため（1.0.2 で確認） MCP のみ定義
     - name: chrome-devtools
       registry: false
       transport: stdio

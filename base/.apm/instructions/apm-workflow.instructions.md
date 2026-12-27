@@ -13,7 +13,7 @@ applyTo: ".apm/**"
 
 ## APM CLI 本体のバージョン
 
-APM CLI 本体 (`apm` バイナリ) のバージョンは `mise.toml` (`github:microsoft/apm`) を SSoT として管理する。更新は `mise.toml` の version を上げて `mise install` する。`apm self-update` や `apm doctor` の更新催促には従わない (mise 管理外のグローバルインストールを増やさないため)。
+APM CLI 本体 (`apm` バイナリ) のバージョンは `mise.toml` (`github:microsoft/apm`) を SSoT として管理する。更新は `mise.toml` の version を上げて `mise install` する。ロックファイルの形式が変わる更新 (0.35 以前から 1 系など) では、旧版が新しい `apm.lock.yaml` を読めない。版数と `apm.lock.yaml` を同じ PR で更新し、使っている端末もすべて上げる。`apm self-update` や `apm doctor` の更新催促には従わない (mise 管理外のグローバルインストールを増やさないため)。
 
 ## ファイルの管理方針
 
@@ -25,11 +25,10 @@ APM CLI 本体 (`apm` バイナリ) のバージョンは `mise.toml` (`github:m
 | `.github/copilot-instructions.md` | Copilot Code Review に SoT への参照を伝えるスタブ | ✅ 追跡する |
 | `.github/instructions/pr-review.instructions.md` / `language.instructions.md` | `apm install` で生成 (base 由来)。クラウドの Copilot Code Review 用に例外的に追跡 | ✅ 追跡する |
 | `.github/instructions/` のその他 (`*.instructions.md`) | `apm install` で生成。SoT は `.apm/` にあり重複のため追跡しない | ❌ 追跡しない |
-| `.claude/rules/*.md` | `apm install` で生成 (Claude Code 補助) | ❌ 追跡しない |
-| `CLAUDE.md` / `AGENTS.md` (各所) | `apm compile` で生成 | ❌ 追跡しない |
+| `.claude/rules/*.md` | `apm install` で生成 (Claude Code 用。`applyTo` で対象パスを絞った指示のみ) | ❌ 追跡しない |
+| `CLAUDE.md` / `AGENTS.md` (各所) | `apm compile` で生成。常時適用の指示は `AGENTS.md` に入り、`CLAUDE.md` は `@AGENTS.md` で読み込む | ❌ 追跡しない |
 | `apm.lock.yaml` | `apm install` で生成 (整合性検証・オーファン検出・厳密な再現性のため例外的に追跡) | ✅ 追跡する |
-| `.mcp.json` | `apm install` で生成 (Claude Code MCP 設定) | ❌ 追跡しない |
-| `.github/mcp.json` | `apm install` で生成 (GitHub Copilot CLI MCP 設定。VS Code 向け `.vscode/mcp.json` は apm 0.29 以降生成されない) | ❌ 追跡しない |
+| `.mcp.json` | `apm install` で生成 (Claude Code / GitHub Copilot CLI 共通の MCP 設定) | ❌ 追跡しない |
 | `.codex/config.toml` | `apm install` で生成 (Codex CLI MCP 設定) | ❌ 追跡しない |
 | `apm_modules/`, `.agents/skills/`, `.claude/skills/`, `.claude/commands/`, `.claude/hooks/`, `.claude/settings.json`, `.claude/apm-hooks.json`, `.github/prompts/`, `.github/hooks/` | `apm install` で生成 (APM プラグイン展開先) | ❌ 追跡しない |
 
@@ -40,9 +39,11 @@ APM CLI 本体 (`apm` バイナリ) のバージョンは `mise.toml` (`github:m
 `.apm/instructions/` または `apm.yml` を編集後、ローカルで以下を実行することで生成物が更新される (任意)。
 
 ```bash
-apm install   # 全プリミティブを再デプロイ (.github/instructions/, .claude/rules/, .mcp.json, .github/mcp.json, .codex/config.toml) + apm.lock.yaml 更新
+apm install   # 全プリミティブを再デプロイ (.github/instructions/, .claude/rules/, .mcp.json, .codex/config.toml) + apm.lock.yaml 更新
 apm compile   # CLAUDE.md / AGENTS.md を更新
 ```
+
+`applyTo` を常時適用に変えた直後や、0.35 以前から 1 系へ上げた直後は、続けて `apm install` をもう一度実行する。`AGENTS.md` へ移った指示の古いコピーが `.claude/rules/` から消える。
 
 生成物のうち `apm.lock.yaml` と `.github/instructions/{pr-review,language}.instructions.md` (クラウド Copilot 経路確保のための base 由来例外) は追跡対象としてコミットする。それ以外の生成物 (`.github/instructions/` の他ファイル・`CLAUDE.md` / `AGENTS.md` / `.claude/rules/` など) は `.gitignore` 対象のためコミットには含まれない。
 
@@ -50,7 +51,7 @@ MCP サーバーの追加・運用手順は mcp-servers ルールを、APM プ�
 
 ## GitHub Copilot Code Review への指示伝達
 
-GitHub Copilot Code Review エージェントは `AGENTS.md` を読まず、`.github/copilot-instructions.md` または `.github/instructions/*.instructions.md` のみを読む仕様。
+GitHub Copilot Code Review エージェントは、リポジトリにコミットされた `AGENTS.md`、`.github/copilot-instructions.md`、`.github/instructions/*.instructions.md` を読む。`AGENTS.md` は生成物で追跡しないため、クラウドのレビューには届かない。
 
 共通指示 (pr-review / language) を apm-config/base へ移したため、その生成物 `.github/instructions/pr-review.instructions.md` / `language.instructions.md` のみ追跡対象にしてクラウド経路へ届ける (第三者依存や重複生成物は追跡しない。`.gitignore` 参照)。あわせて `.github/copilot-instructions.md` をスタブとして配置し、生成済みの `.github/instructions/pr-review.instructions.md` を参照する形式で Copilot Code Review に指示の所在を伝える。
 
