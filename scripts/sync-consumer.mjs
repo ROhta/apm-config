@@ -79,6 +79,7 @@ export const sync = (source, consumer) => {
 	for (const name of ["PULL_REQUEST_TEMPLATE.md", "release.yml", "copilot-instructions.md"]) {
 		write(`.github/${name}`, template(name))
 	}
+	write(".config/mise/conf.d/apm-config.toml", template("mise-apm.toml"))
 	const usesSpeckit = /^\s*- ROhta\/apm-config\/speckit\b/im.test(read("apm.yml"))
 	write(
 		".gitignore",
@@ -101,7 +102,8 @@ export const sync = (source, consumer) => {
 		run(consumer, "apm", "update", "--yes")
 		// AGENTS.md にまとめた指示は、compile の後の install でロックの配信先から外れる。省くと手元で作ったロックと食い違う
 		run(consumer, "apm", "compile")
-		run(consumer, "apm", "install")
+		// CI では install がロックを書き換えない設定（--frozen）になるため、明示的に外す
+		run(consumer, "apm", "install", "--no-frozen")
 	}
 
 	for (const file of tracked("package.json", "**/package.json")) {

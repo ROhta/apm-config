@@ -24,7 +24,7 @@ apm が配信するのは AI エージェント向けのファイルだけなの
 | `packages/toolchain-config/` | 整形・lint の土台と tsconfig の共通値 | pnpm の Git 依存 |
 | `.github/actions/` | node / pnpm の導入とキャッシュ、依存の脆弱性検査 | GitHub Actions の composite action |
 | `.github/workflows/reusable-*.yml` | 放置 Issue / PR の整理、Dependabot の自動マージ | GitHub Actions の再利用ワークフロー |
-| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、`.gitignore` の APM 部分のひな形 | `sync-consumers.yml` が写す（下記「更新フロー」） |
+| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、mise の apm タスク、`.gitignore` の APM 部分のひな形 | `sync-consumers.yml` が写す（下記「更新フロー」） |
 
 ## consumer 側の使い方
 
@@ -45,6 +45,7 @@ dependencies:
 ```bash
 apm install   # 依存を apm_modules/ に取得し .github/instructions/・.claude/rules/・.claude/skills/・.agents/skills/・.mcp.json 等へ展開
 apm compile   # AGENTS.md と、それを読み込む CLAUDE.md を生成
+apm install   # AGENTS.md に入った指示のコピーを .claude/rules/ と apm.lock.yaml から外す（共通ファイルを写した後は mise run apm-sync で 3 つをまとめて実行できる）
 ```
 
 - 参照は `#main` を推奨。`apm.lock.yaml`（consumer 側でコミット）が解決済み
@@ -124,7 +125,7 @@ apm-config の変更は `.github/workflows/sync-consumers.yml` が各 consumer �
 
 - **指示・スキル・MCP**: `apm.lock.yaml`（SHA で固定している場合は `apm.yml` も）を更新する。
 - **共通設定・Actions・再利用ワークフロー**: コミット SHA の参照を更新する。参照先の中身が変わったときだけ進める。
-- **共通ファイルのひな形**: PR テンプレート・`release.yml`・Copilot 向けスタブは丸ごと上書きする。`.gitignore` は
+- **共通ファイルのひな形**: PR テンプレート・`release.yml`・Copilot 向けスタブ・mise の apm タスク（`mise run apm-sync`）は丸ごと上書きする。`.gitignore` は
   `# >>> apm-config` から `# <<< apm-config` までを置き換える。
 
 書き込みには GitHub App（Contents・Pull requests・Workflows の書き込み権限）を使う。Client ID を変数 `SYNC_APP_CLIENT_ID`、
@@ -135,7 +136,7 @@ apm-config の変更は `.github/workflows/sync-consumers.yml` が各 consumer �
 
 1. 本リポジトリの `base/` や `mcp-toolkit/` を編集し、ブランチ + PR でマージ。
    - context7 / serena / chrome-devtools は `dependencies.mcp` のバージョン / コミット SHA を直接編集して pin を上げる。
-2. マージすると、各 consumer に更新 PR が届く。急ぐ場合は consumer で `apm update --yes && apm compile && apm install` を
+2. マージすると、各 consumer に更新 PR が届く。急ぐ場合は consumer で `apm update --yes && mise run apm-sync` を
    実行し、`apm.lock.yaml` の差分をコミットする。
 
 ## apm 0.35 以前から 1 系へ上げる

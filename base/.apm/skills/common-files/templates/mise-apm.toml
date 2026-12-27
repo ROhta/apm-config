@@ -1,0 +1,5 @@
+# ROhta/apm-config から同期する。直すときは apm-config のひな形を編集する
+[tasks.apm-sync]
+description = "apm の生成物と apm.lock.yaml を最新の指示に合わせる"
+# 2 回目の install は、compile で AGENTS.md に入った指示を .claude/rules/ とロックから外す
+run = ["apm install --no-frozen", "apm compile", "apm install --no-frozen"]
