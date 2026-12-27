@@ -24,7 +24,7 @@ apm が配信するのは AI エージェント向けのファイルだけなの
 | `packages/toolchain-config/` | 整形・lint の土台と tsconfig の共通値 | pnpm の Git 依存 |
 | `.github/actions/` | node / pnpm の導入とキャッシュ、依存の脆弱性検査 | GitHub Actions の composite action |
 | `.github/workflows/reusable-*.yml` | 放置 Issue / PR の整理、Dependabot の自動マージ | GitHub Actions の再利用ワークフロー |
-| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、`.gitignore` の APM 部分のひな形 | スキルとして配信し、エージェントが写す（自動では同期しない） |
+| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、`.gitignore` の APM 部分のひな形 | `sync-consumers.yml` が写す（下記「更新フロー」） |
 
 ## consumer 側の使い方
 
@@ -119,12 +119,24 @@ jobs:
 
 各パッケージの `version` は配信の解決に使われない。pin の更新だけなら据え置き、内容を変えるときに上げる。
 
+apm-config の変更は `.github/workflows/sync-consumers.yml` が各 consumer へ届ける。`main` へのマージか手動実行で動き、
+更新があるリポジトリに `chore/apm-config-sync` ブランチの PR を 1 つ作る（未マージの PR があれば更新する）。
+
+- **指示・スキル・MCP**: `apm.lock.yaml`（SHA で固定している場合は `apm.yml` も）を更新する。
+- **共通設定・Actions・再利用ワークフロー**: コミット SHA の参照を更新する。参照先の中身が変わったときだけ進める。
+- **共通ファイルのひな形**: PR テンプレート・`release.yml`・Copilot 向けスタブは丸ごと上書きする。`.gitignore` は
+  `# >>> apm-config` から `# <<< apm-config` までを置き換える。
+
+書き込みには GitHub App（Contents・Pull requests・Workflows の書き込み権限）を使う。Client ID を変数 `SYNC_APP_CLIENT_ID`、
+秘密鍵をシークレット `SYNC_APP_PRIVATE_KEY` に登録する。consumer を増やすときは、App をそのリポジトリへインストールし、
+`sync-consumers.yml` の `matrix` に足す。スクリプトのテストは `node --test scripts/test-sync-consumer.mjs`。
+
 手動で変更する場合は次の手順を使う。
 
 1. 本リポジトリの `base/` や `mcp-toolkit/` を編集し、ブランチ + PR でマージ。
    - context7 / serena / chrome-devtools は `dependencies.mcp` のバージョン / コミット SHA を直接編集して pin を上げる。
-2. 各 consumer で `apm update --yes && apm compile && apm install` を実行し、
-   `apm.lock.yaml` の差分をコミットする。
+2. マージすると、各 consumer に更新 PR が届く。急ぐ場合は consumer で `apm update --yes && apm compile && apm install` を
+   実行し、`apm.lock.yaml` の差分をコミットする。
 
 ## apm 0.35 以前から 1 系へ上げる
 

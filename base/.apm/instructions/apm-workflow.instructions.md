@@ -49,7 +49,7 @@ apm compile   # CLAUDE.md / AGENTS.md を更新
 
 生成物のうち `apm.lock.yaml` と `.github/instructions/{pr-review,language}.instructions.md` (クラウド Copilot 経路確保のための base 由来例外) は追跡対象としてコミットする。それ以外の生成物 (`.github/instructions/` の他ファイル・`CLAUDE.md` / `AGENTS.md` / `.claude/rules/` など) は `.gitignore` 対象のためコミットには含まれない。
 
-PR テンプレート・`release.yml`・Copilot 向けスタブ・`.gitignore` の APM 部分は apm では直接配信できない。ひな形は base の `common-files` スキルにある。新しいリポジトリを用意するときや、ひな形を直したときに、このスキルで各リポジトリへ写す。
+PR テンプレート・`release.yml`・Copilot 向けスタブ・`.gitignore` の APM 部分は apm では直接配信できない。ひな形は base の `common-files` スキルにあり、apm-config の同期ワークフローが更新 PR で各リポジトリへ写す。写した先を直接編集しても、次の同期で上書きされる。`.gitignore` は `# >>> apm-config` から `# <<< apm-config` までが対象で、リポジトリ固有の行はその外に書く。
 
 MCP サーバーの追加・運用手順は mcp-servers ルールを、APM プラグイン (Skills / commands 等) の追加・運用手順は apm-plugins ルールを参照。
 

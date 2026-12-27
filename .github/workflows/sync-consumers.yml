@@ -1,0 +1,99 @@
+name: sync-consumers
+# apm-config の変更を、利用側の各リポジトリへ更新 PR として届ける。
+# GITHUB_TOKEN は他のリポジトリに書き込めず、作った PR の CI も承認待ちになるため、GitHub App のトークンを使う。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "base/**"
+      - "mcp-toolkit/**"
+      - "speckit/**"
+      - "typescript/**"
+      - "packages/**"
+      - ".github/actions/**"
+      - ".github/workflows/reusable-*.yml"
+      - ".github/workflows/sync-consumers.yml"
+      - "scripts/sync-consumer.mjs"
+  workflow_dispatch: {}
+
+concurrency:
+  group: sync-consumers
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repository: bingo
+            tools: "node pnpm github:microsoft/apm"
+          - repository: bingo_next
+            tools: "node pnpm github:microsoft/apm"
+          - repository: wine_record
+            tools: "node pnpm github:microsoft/apm"
+          - repository: bingo_mcp
+            tools: "node pnpm github:microsoft/apm"
+          - repository: company_analysis
+            tools: "github:microsoft/apm"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          fetch-depth: 0 # 利用側が参照しているコミットからの差分を調べるため
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.repository }}
+          path: consumer
+          persist-credentials: false
+      # 利用側の mise.toml が固定する版で、ロックファイルを作り直す
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          version: 2026.12.18
+          install_args: ${{ matrix.tools }}
+          working_directory: consumer
+      - name: Sync
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # apm が GitHub の API 制限を避けるため（読み取りのみ）
+        run: node source/scripts/sync-consumer.mjs consumer
+      # 書き込めるトークンは、同期の処理が終わってから対象のリポジトリだけに発行する
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          path: consumer
+          branch: chore/apm-config-sync
+          delete-branch: true
+          sign-commits: true
+          commit-message: "chore(deps): apm-config の変更を取り込む"
+          title: "chore(deps): apm-config の変更を取り込む"
+          labels: dependencies
+          assignees: ${{ github.repository_owner }}
+          body: |
+            ## 期待する挙動・状態
+
+            [apm-config](https://github.com/${{ github.repository }}) の ${{ github.sha }} までの変更を取り込む。対象は、共通の指示、整形・lint・tsconfig の共通設定、共通 Actions の参照、共通ファイルのひな形。
+
+            ## 確認済み項目
+
+            - [x] `release.yml` に対応するラベルの付与
+
+            ## 見てほしいところ
+
+            - CI が通っているか
+            - 共通ファイル（PR テンプレート、`release.yml`、Copilot 向けスタブ、`.gitignore` の管理範囲）は、ひな形で上書きしている。直したい場合はこの PR ではなく apm-config を編集する
