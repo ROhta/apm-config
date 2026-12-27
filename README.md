@@ -1,9 +1,13 @@
 # apm-config
 
-ROhta の各リポジトリで共通する [APM](https://microsoft.github.io/apm/) 設定
-（AI エージェント向け instructions・MCP サーバー・依存 pin）を一元管理する
-カタログ型リポジトリ。各 consumer リポジトリは `apm.yml` の `dependencies.apm`
-から、必要なサブパッケージだけをサブパス参照する。
+ROhta の各リポジトリに対するプラットフォームエンジニアリングを担い、開発のゴールデンパス（推奨する標準の進め方）を提供するリポジトリ。
+AI エージェント向けの指示と MCP サーバー、lint・型の設定、CI、共通ファイルのひな形をここで一元管理し、各リポジトリ（consumer）へ配信する。
+
+- 共通の指示や設定を変えたいときは、consumer ではなくここを直す。ここでの変更は consumer 全体の開発に影響する。
+- 特定のリポジトリにしか当てはまらない指示や設定は、ここに置かず、そのリポジトリに書く。
+
+AI エージェント向けのファイルは [APM](https://microsoft.github.io/apm/) で配信し、各 consumer は `apm.yml` の
+`dependencies.apm` から、必要なサブパッケージだけをサブパス参照する。
 
 ## 構成（レイヤー別サブパッケージ）
 
@@ -25,6 +29,32 @@ apm が配信するのは AI エージェント向けのファイルだけなの
 | `.github/actions/` | node / pnpm の導入とキャッシュ、依存の脆弱性検査 | GitHub Actions の composite action |
 | `.github/workflows/reusable-*.yml` | 放置 Issue / PR の整理、Dependabot の自動マージ | GitHub Actions の再利用ワークフロー |
 | `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、mise の共通タスク、`.gitignore` の共通部分のひな形 | `sync-consumers.yml` が写す（下記「更新フロー」） |
+
+## 配信先（consumer）
+
+| リポジトリ | 使っているサブパッケージ |
+| --- | --- |
+| [bingo](https://github.com/ROhta/bingo) | base / typescript / mcp-toolkit |
+| [bingo_next](https://github.com/ROhta/bingo_next) | base / typescript |
+| [wine_record](https://github.com/ROhta/wine_record) | base / typescript / speckit |
+| [bingo_mcp](https://github.com/ROhta/bingo_mcp) | base / typescript / mcp-toolkit |
+| [company_analysis](https://github.com/ROhta/company_analysis) | base / mcp-toolkit |
+
+同期の対象は `sync-consumers.yml` の `matrix` が基準。[managed_explanation](https://github.com/ROhta/managed_explanation) は共通の GitHub Actions だけを使い、同期の対象外。
+
+## このリポジトリで作業するとき
+
+ここにある指示は、配信するための原本。
+
+- `base/`・`mcp-toolkit/`・`speckit/`・`typescript/` の `.apm/` にある指示とスキルは、consumer のエージェントに向けて書く。文中の「本リポジトリ」は、配信先の consumer を指す。
+- apm-config 自身には apm を導入していないため、`AGENTS.md` や `CLAUDE.md` は生成されず、これらの指示も自動では読み込まれない。
+- ここでの作業も、[使用言語](base/.apm/instructions/language.instructions.md)と[ブランチ・コミット・PR の規則](base/.apm/instructions/commit-pr.instructions.md)に従う。作業の前に読む。
+
+`main` へマージすると、配信する内容の変更は consumer にすぐ届き始める。
+
+- `base/`・`mcp-toolkit/`・`speckit/`・`typescript/`・`packages/`・共通の Actions・再利用ワークフロー・同期の仕組みを変えると、同期が動き、更新が必要な consumer に PR が作られる。README や `docs/` だけの変更では動かない。
+- consumer の動作が変わるのは、その PR がマージされたとき。
+- 指示は特定のリポジトリの事情を前提にせず、すべての配信先で成り立つように書く。
 
 ## consumer 側の使い方
 
