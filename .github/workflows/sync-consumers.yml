@@ -53,9 +53,9 @@ jobs:
           path: consumer
           persist-credentials: false
       # 利用側の mise.toml が固定する版で、ロックファイルを作り直す
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.7.14
+          version: 2026.12.18
           install_args: ${{ matrix.tools }}
           working_directory: consumer
       - name: Sync
@@ -73,7 +73,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
-      - uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ steps.app-token.outputs.token }}
           path: consumer
