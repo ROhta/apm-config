@@ -1,0 +1,14 @@
+name: apm-config-typescript
+version: 1.0.0
+description: TypeScript リポジトリ共通の指示（Vite+・tsconfig・記法）
+author: ROhta
+license: GPL-3.0-or-later
+type: instructions
+targets:
+  - claude
+  - codex
+  - copilot
+includes: auto
+dependencies:
+  apm: []
+  mcp: []

@@ -55,22 +55,12 @@ base の apm-workflow「ファイルの管理方針」を基本としつつ、Sp
 - `spec-context.instructions.md`: 追跡する（動的だがローカル保持。上記「spec-context.instructions.md の扱い」参照）。
 - `CLAUDE.md` / `AGENTS.md`: `apm compile` が生成する生成物（追跡しない。`CLAUDE.md` は constitution 込み `--with-constitution`）。
 
-## ブランチとコミット
-
-- **`main` に直接コミットしない**。作業ごとにブランチを切る (例: `chore/...`、`NNN-feature-...`)。
-- コミットメッセージは Conventional Commits 形式 (`<type>(<scope>): <説明>`)、本文は日本語。
-- コミット末尾のトレーラ (`Co-Authored-By:` / `Claude-Session:`) は環境が自動付与する場合がある。リポジトリの方針に従い、付与しない運用なら手で削除する。
-
 ## 実装完了 → PR 作成
 
 実装が完了したと判断したら、順に実行する。**前ステップが完了するまで次に進まない**（PR 作成は base の superpowers 駆動フローではなく本手順に従う。実装中のデバッグ・テスト先行に superpowers の直交スキルを使うことは妨げない。「superpowers スキルとの使い分け」参照）。
 
 1. **品質ゲートを完遂する**: typecheck / lint / format / test / build 等。具体的なコマンドは各リポジトリの setup 系 instructions に従う。失敗したら根本原因を解決してから次へ。
-2. ブランチを push し、PR を作成する。
-   - PR 本文は `.github/PULL_REQUEST_TEMPLATE.md` が存在すればその項目を埋める。
-   - チェックボックスはコミット前に検証済みの項目のみ `[x]`、Preview デプロイ待ちなど未確認のものは `[ ]` のまま残す。
-   - PR タイトルは Conventional Commits 形式で、本文と同じく日本語で書く。
-   - PR の assignee に、現在の `gh` CLI 認証ユーザーを設定する (`gh pr create --assignee @me`、または作成後に `gh pr edit <pr> --add-assignee @me`)。
+2. ブランチを push し、PR を作成する。ブランチ、コミット、PR の書き方は base の commit-pr ルールに従う。
 
 ## PR レビュー応答ループ (PR 作成 / push 毎)
 
