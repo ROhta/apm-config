@@ -18,25 +18,17 @@ jobs:
         with:
           persist-credentials: false   # GITHUB_TOKEN を git config に永続化させない（トークン漏えい面の縮小）
 
-      - name: Snapshot current manifests
-        run: |
-          mkdir -p "$RUNNER_TEMP/apm-before"
-          cp base/apm.yml "$RUNNER_TEMP/apm-before/base.apm.yml"
-          cp mcp-toolkit/apm.yml "$RUNNER_TEMP/apm-before/mcp.apm.yml"
+      - name: Snapshot current manifest
+        run: cp mcp-toolkit/apm.yml "$RUNNER_TEMP/mcp-before.apm.yml"
 
-      # 全 pin を tag 種別非依存の独自スクリプトで解決・更新する（lockfile は生成しない）
-      - name: Update apm dependency pins (superpowers / chrome-devtools / context7 / serena)
+      # MCP の pin を独自スクリプトで解決・更新する。superpowers は Dependabot（apm エコシステム）が更新する
+      - name: Update MCP pins (chrome-devtools / context7 / serena)
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/apm-pins.sh update
 
-      - name: Patch-bump changed packages
-        run: |
-          ./scripts/apm-pins.sh bump-version base/apm.yml "$RUNNER_TEMP/apm-before/base.apm.yml"
-          ./scripts/apm-pins.sh bump-version mcp-toolkit/apm.yml "$RUNNER_TEMP/apm-before/mcp.apm.yml"
-
       - name: Render PR body
-        run: ./scripts/apm-pins.sh render-body "$RUNNER_TEMP/apm-before" > "$RUNNER_TEMP/apm-pr-body.md"
+        run: ./scripts/apm-pins.sh render-body "$RUNNER_TEMP/mcp-before.apm.yml" > "$RUNNER_TEMP/apm-pr-body.md"
 
       - name: Create or update PR
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1   # v8.1.1
@@ -44,10 +36,8 @@ jobs:
           branch: chore/apm-deps-update
           delete-branch: true
           sign-commits: true          # GitHub API 経由でコミットを作成し verified 署名（秘密鍵不要）
-          title: "chore(deps): apm 依存 pin を更新"
+          title: "chore(deps): MCP の pin を更新"
           body-path: ${{ runner.temp }}/apm-pr-body.md
           labels: dependencies
-          commit-message: "chore(deps): apm 依存 pin を更新"
-          add-paths: |
-            base/apm.yml
-            mcp-toolkit/apm.yml
+          commit-message: "chore(deps): MCP の pin を更新"
+          add-paths: mcp-toolkit/apm.yml

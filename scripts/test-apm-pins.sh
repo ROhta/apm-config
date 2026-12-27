@@ -30,264 +30,113 @@ dependencies:
         - start-mcp-server
 YAML
 }
-# base/apm.yml の最小 fixture
-make_base(){ cat > "$1" <<'YAML'
-name: apm-config-base
-version: 1.4.1
-dependencies:
-  apm:
-    - obra/superpowers#d884ae04edebef577e82ff7c4e143debd0bbec99
-  mcp: []
-YAML
-}
-NEWSHA=1111111111111111111111111111111111111111       # serena 用
-SUPERSHA=2222222222222222222222222222222222222222      # superpowers 用
-
-# 1. 置換が効く（4 pin すべて: superpowers / chrome-devtools / context7 / serena）
-bf="$TMP/base1.yml"; make_base "$bf"
-f="$TMP/mcp1.yml"; make_mcp "$f"
-if APM_BASE_FILE="$bf" APM_MCP_FILE="$f" \
-   APM_PINS_SUPERPOWERS_SHA=$SUPERSHA APM_PINS_CHROME_VERSION=7.7.7 \
-   APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null; then
-  if grep -q "obra/superpowers#$SUPERSHA" "$bf" \
-    && grep -q 'chrome-devtools-mcp@7.7.7' "$f" \
-    && grep -q '@upstash/context7-mcp@9.9.9' "$f" \
-    && grep -q "oraios/serena@$NEWSHA" "$f"; then
-    ok "replaces all four pins (superpowers/chrome-devtools/context7/serena)"
-  else
-    ng "replaces all four pins (superpowers/chrome-devtools/context7/serena)"
-  fi
-else
-  ng "update command failed unexpectedly (test 1 setup)"
-fi
-
-# 2. 冪等（2回目は差分ゼロ、base/mcp 両方）
-beforeBase="$(cat "$bf")"; beforeMcp="$(cat "$f")"
-if APM_BASE_FILE="$bf" APM_MCP_FILE="$f" \
-   APM_PINS_SUPERPOWERS_SHA=$SUPERSHA APM_PINS_CHROME_VERSION=7.7.7 \
-   APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null; then
-  if [ "$beforeBase" = "$(cat "$bf")" ] && [ "$beforeMcp" = "$(cat "$f")" ]; then
-    ok "idempotent"
-  else
-    ng "idempotent"
-  fi
-else
-  ng "update command failed unexpectedly (test 2 setup)"
-fi
-
-# 3. dry-run はファイルを変えない（base/mcp 両方）
-bf2="$TMP/base2.yml"; make_base "$bf2"; bb2="$(cat "$bf2")"
-f2="$TMP/mcp2.yml"; make_mcp "$f2"; b2="$(cat "$f2")"
-if APM_BASE_FILE="$bf2" APM_MCP_FILE="$f2" \
-   APM_PINS_SUPERPOWERS_SHA=$SUPERSHA APM_PINS_CHROME_VERSION=7.7.7 \
-   APM_PINS_CONTEXT7_VERSION=8.8.8 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update --dry-run >/dev/null; then
-  if [ "$bb2" = "$(cat "$bf2")" ] && [ "$b2" = "$(cat "$f2")" ]; then
-    ok "dry-run no write (base+mcp)"
-  else
-    ng "dry-run no write (base+mcp)"
-  fi
-else
-  ng "update --dry-run command failed unexpectedly (test 3 setup)"
-fi
-
-# 4. fail-fast: context7 anchor を壊すと非ゼロ
-bf3="$TMP/base3.yml"; make_base "$bf3"
-f3="$TMP/mcp3.yml"; make_mcp "$f3"
-perl -i -pe 's/\@upstash\/context7-mcp\@3\.2\.0/BROKEN/' "$f3"
-if APM_BASE_FILE="$bf3" APM_MCP_FILE="$f3" APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null 2>&1; then
-  ng "fail-fast on missing context7 anchor"
-else ok "fail-fast on missing context7 anchor"; fi
-
-# 5. fail-fast: superpowers anchor が base fixture で壊れている/無いと非ゼロ
-bf4="$TMP/base4.yml"; make_base "$bf4"
-perl -i -pe 's/obra\/superpowers#[0-9a-f]{40}/BROKEN/' "$bf4"
-f4="$TMP/mcp4.yml"; make_mcp "$f4"
-if APM_BASE_FILE="$bf4" APM_MCP_FILE="$f4" APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null 2>&1; then
-  ng "fail-fast on missing/broken superpowers anchor"
-else
-  ok "fail-fast on missing/broken superpowers anchor"
-fi
-
-# 6. fail-fast: chrome-devtools anchor が mcp fixture で壊れていると非ゼロ
-bf5="$TMP/base5.yml"; make_base "$bf5"
-f5="$TMP/mcp5.yml"; make_mcp "$f5"
-perl -i -pe 's/chrome-devtools-mcp\@1\.6\.0/BROKEN/' "$f5"
-if APM_BASE_FILE="$bf5" APM_MCP_FILE="$f5" APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null 2>&1; then
-  ng "fail-fast on broken chrome-devtools anchor"
-else
-  ok "fail-fast on broken chrome-devtools anchor"
-fi
-
-# 7. bump-version: 変更あり → patch 上げ
-fb="$TMP/b_before.yml"; fa="$TMP/b_after.yml"
-printf 'name: p\nversion: 1.2.0\nx: old\n' > "$fb"
-printf 'name: p\nversion: 1.2.0\nx: new\n' > "$fa"
-if "$SCRIPT" bump-version "$fa" "$fb" >/dev/null; then
-  if grep -q '^version: 1.2.1$' "$fa"; then
-    ok "bump on change"
-  else
-    ng "bump on change"
-  fi
-else
-  ng "bump-version command failed unexpectedly (test 7 setup)"
-fi
-
-# 8. bump-version: 変更なし（version 行以外同一）→ 据え置き
-fb2="$TMP/c_before.yml"; fa2="$TMP/c_after.yml"
-printf 'name: p\nversion: 3.0.5\nx: same\n' > "$fb2"
-printf 'name: p\nversion: 3.0.5\nx: same\n' > "$fa2"
-if "$SCRIPT" bump-version "$fa2" "$fb2" >/dev/null; then
-  if grep -q '^version: 3.0.5$' "$fa2"; then
-    ok "no bump when unchanged"
-  else
-    ng "no bump when unchanged"
-  fi
-else
-  ng "bump-version command failed unexpectedly (test 8 setup)"
-fi
-
-# 9. render-body: 変化した pin だけ表に出る
-BD="$TMP/before"; mkdir -p "$BD"
-make_mcp "$BD/mcp.apm.yml"
-printf 'name: b\nversion: 1.0.0\ndependencies:\n  apm:\n    - obra/superpowers#%s\n' \
-  d884ae04edebef577e82ff7c4e143debd0bbec99 > "$BD/base.apm.yml"
-# 現在ファイル: context7 のみ更新済み、superpowers は据え置き
-curmcp="$TMP/cur_mcp.yml"; curbase="$TMP/cur_base.yml"
-make_mcp "$curmcp"; perl -i -pe 's/context7-mcp\@3\.2\.0/context7-mcp\@3.2.2/' "$curmcp"
-cp "$BD/base.apm.yml" "$curbase"
-if out="$(APM_BASE_FILE="$curbase" APM_MCP_FILE="$curmcp" "$SCRIPT" render-body "$BD")"; then
-  if echo "$out" | grep -q 'context7' && echo "$out" | grep -q '3.2.0' && echo "$out" | grep -q '3.2.2'; then
-    ok "render-body shows changed context7"
-  else
-    ng "render-body shows changed context7"
-  fi
-  if echo "$out" | grep -q 'superpowers'; then
-    ng "render-body must omit unchanged superpowers"
-  else
-    ok "render-body omits unchanged"
-  fi
-else
-  ng "render-body command failed unexpectedly (test 9 setup)"
-fi
-
-# 10. render-body: context7 のバージョンが 7 文字超でも切り詰められない（_short() の版数バグ回帰）
-BD8="$TMP/before8"; mkdir -p "$BD8"
-make_mcp "$BD8/mcp.apm.yml"
-printf 'name: b\nversion: 1.0.0\ndependencies:\n  apm:\n    - obra/superpowers#%s\n' \
-  d884ae04edebef577e82ff7c4e143debd0bbec99 > "$BD8/base.apm.yml"
-curmcp8="$TMP/cur_mcp8.yml"; curbase8="$TMP/cur_base8.yml"
-make_mcp "$curmcp8"; perl -i -pe 's/context7-mcp\@3\.2\.0/context7-mcp\@13.20.30/' "$curmcp8"
-cp "$BD8/base.apm.yml" "$curbase8"
-if out8="$(APM_BASE_FILE="$curbase8" APM_MCP_FILE="$curmcp8" "$SCRIPT" render-body "$BD8")"; then
-  if echo "$out8" | grep -qE '`13\.20\.30`' && ! echo "$out8" | grep -qE '`13\.20\.3`'; then
-    ok "render-body keeps long version intact (no truncation)"
-  else
-    ng "render-body keeps long version intact (no truncation)"
-  fi
-else
-  ng "render-body command failed unexpectedly (test 10 setup)"
-fi
-
-# 11. fail-fast: npm/gh が空応答でも silent skip せず非ゼロ終了（ネットワーク不要）
-STUBDIR="$TMP/stubbin"; mkdir -p "$STUBDIR"
-cat > "$STUBDIR/npm" <<'SH'
-#!/usr/bin/env bash
-exit 0
-SH
-cat > "$STUBDIR/gh" <<'SH'
-#!/usr/bin/env bash
-exit 0
-SH
-chmod +x "$STUBDIR/npm" "$STUBDIR/gh"
-bf9="$TMP/base9.yml"; make_base "$bf9"
-f9="$TMP/mcp9.yml"; make_mcp "$f9"
-if ( PATH="$STUBDIR:$PATH"; unset APM_PINS_CONTEXT7_VERSION APM_PINS_SERENA_SHA APM_PINS_SUPERPOWERS_SHA APM_PINS_CHROME_VERSION; APM_BASE_FILE="$bf9" APM_MCP_FILE="$f9" "$SCRIPT" update >/dev/null 2>&1 ); then
-  ng "fail-fast when resolution is empty (no silent skip)"
-else
-  ok "fail-fast when resolution is empty (no silent skip)"
-fi
-
-# 12. render-body: SHA 系 pin (serena) が変化した行だけ出て、SHA は 7 桁に短縮される
-BD10="$TMP/before10"; mkdir -p "$BD10"
-make_mcp "$BD10/mcp.apm.yml"
-printf 'name: b\nversion: 1.0.0\ndependencies:\n  apm:\n    - obra/superpowers#%s\n' \
-  d884ae04edebef577e82ff7c4e143debd0bbec99 > "$BD10/base.apm.yml"
 SHA_OLD=acee002dc498e5f4c368eb9d45ab67e480d77832
-SHA_NEW=4444444444444444444444444444444444444444
-curmcp10="$TMP/cur_mcp10.yml"; curbase10="$TMP/cur_base10.yml"
-make_mcp "$curmcp10"; perl -i -pe "s/$SHA_OLD/$SHA_NEW/" "$curmcp10"
-cp "$BD10/base.apm.yml" "$curbase10"
-if out10="$(APM_BASE_FILE="$curbase10" APM_MCP_FILE="$curmcp10" "$SCRIPT" render-body "$BD10")"; then
-  if echo "$out10" | grep -qE '\| serena \| `acee002` \| `4444444` \|' \
-    && ! echo "$out10" | grep -q "$SHA_OLD" \
-    && ! echo "$out10" | grep -q "$SHA_NEW"; then
-    ok "render-body shows changed SHA pin, 7-char shortened"
-  else
-    ng "render-body shows changed SHA pin, 7-char shortened"
-  fi
+SHA_NEW=1111111111111111111111111111111111111111
+
+# 解決値をすべて注入して update を実行する（ネットワーク不要）。第 2 引数以降は update の引数
+run_update(){ # mcp-file [args...]
+  local file="$1"; shift
+  APM_MCP_FILE="$file" APM_PINS_CHROME_VERSION="${CHROME:-7.7.7}" \
+    APM_PINS_CONTEXT7_VERSION="${CONTEXT7:-9.9.9}" APM_PINS_SERENA_SHA="${SERENA:-$SHA_NEW}" \
+    "$SCRIPT" update "$@"
+}
+# 失敗し、かつファイルを書き換えないことを確認する
+expect_reject(){ # label mcp-file
+  local before; before="$(cat "$2")"
+  if run_update "$2" >/dev/null 2>&1; then ng "$1"
+  elif [ "$before" != "$(cat "$2")" ]; then ng "$1 (file was modified)"
+  else ok "$1"; fi
+}
+
+# 1. 3 pin すべてが置換され、ほかの行は変わらない
+f="$TMP/mcp1.yml"; make_mcp "$f"
+expected="$(sed -e 's/chrome-devtools-mcp@1.6.0/chrome-devtools-mcp@7.7.7/' \
+  -e 's/context7-mcp@3.2.0/context7-mcp@9.9.9/' -e "s/$SHA_OLD/$SHA_NEW/" "$f")"
+if run_update "$f" >/dev/null && [ "$expected" = "$(cat "$f")" ]; then
+  ok "replaces all three pins and nothing else"
 else
-  ng "render-body command failed unexpectedly (test 12 setup)"
+  ng "replaces all three pins and nothing else"
 fi
 
-# 13. fail-fast: context7 anchor が 2 回マッチすると非ゼロ終了
-bf11="$TMP/base11.yml"; make_base "$bf11"
-f11="$TMP/mcp11.yml"; make_mcp "$f11"
-printf '\n  # duplicate anchor for test\n  - "@upstash/context7-mcp@3.2.0"\n' >> "$f11"
-if APM_BASE_FILE="$bf11" APM_MCP_FILE="$f11" APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null 2>&1; then
-  ng "fail-fast when context7 anchor matches more than once"
+# 2. 冪等
+if run_update "$f" >/dev/null && [ "$expected" = "$(cat "$f")" ]; then ok "idempotent"; else ng "idempotent"; fi
+
+# 3. dry-run は差分を表示し、ファイルを変えない
+f="$TMP/mcp3.yml"; make_mcp "$f"; before="$(cat "$f")"
+if out="$(run_update "$f" --dry-run)" && [ "$before" = "$(cat "$f")" ] && grep -q 'chrome-devtools-mcp@7.7.7' <<<"$out"; then
+  ok "dry-run prints diff without writing"
 else
-  ok "fail-fast when context7 anchor matches more than once"
+  ng "dry-run prints diff without writing"
 fi
 
-# 14. fail-fast: context7 が厳密 semver でない値（prerelease 等）に解決されると書き込み前に非ゼロ終了
-bf12="$TMP/base12.yml"; make_base "$bf12"
-f12="$TMP/mcp12.yml"; make_mcp "$f12"
-if APM_BASE_FILE="$bf12" APM_MCP_FILE="$f12" \
-   APM_PINS_SUPERPOWERS_SHA=$SUPERSHA APM_PINS_CHROME_VERSION=7.7.7 \
-   APM_PINS_CONTEXT7_VERSION=3.2.2-beta.1 APM_PINS_SERENA_SHA=$NEWSHA "$SCRIPT" update >/dev/null 2>&1; then
-  ng "fail-fast on non-strict-semver context7 version"
+# 4-6. fail-fast: anchor が壊れている
+i=4
+for pat in '\@upstash\/context7-mcp\@3\.2\.0' 'chrome-devtools-mcp\@1\.6\.0' 'oraios\/serena\@[0-9a-f]{40}'; do
+  f="$TMP/mcp$i.yml"; make_mcp "$f"; perl -i -pe "s/$pat/BROKEN/" "$f"
+  expect_reject "fail-fast on broken anchor: $pat" "$f"
+  i=$((i+1))
+done
+
+# 7. fail-fast: anchor が 2 回マッチする
+f="$TMP/mcp7.yml"; make_mcp "$f"
+printf '\n  # duplicate anchor for test\n  - "@upstash/context7-mcp@3.2.0"\n' >> "$f"
+expect_reject "fail-fast when context7 anchor matches more than once" "$f"
+
+# 8. fail-fast: 厳密 semver でない版に解決された
+f="$TMP/mcp8.yml"; make_mcp "$f"
+CONTEXT7=3.2.2-beta.1 expect_reject "fail-fast on non-strict-semver context7 version" "$f"
+
+# 9. fail-fast: npm / gh が空応答でも silent skip しない
+STUB="$TMP/stubbin"; mkdir -p "$STUB"
+printf '#!/usr/bin/env bash\nexit 0\n' | tee "$STUB/npm" > "$STUB/gh"; chmod +x "$STUB/npm" "$STUB/gh"
+f="$TMP/mcp9.yml"; make_mcp "$f"
+if ( unset APM_PINS_CONTEXT7_VERSION APM_PINS_SERENA_SHA APM_PINS_CHROME_VERSION
+     PATH="$STUB:$PATH" APM_MCP_FILE="$f" "$SCRIPT" update >/dev/null 2>&1 ); then
+  ng "fail-fast when resolution is empty"
 else
-  ok "fail-fast on non-strict-semver context7 version"
+  ok "fail-fast when resolution is empty"
 fi
 
-# 15. bump-version: version 行が厳密 X.Y.Z でない（例: 1.2）場合は die し、壊れた値を書き込まない
-fb13="$TMP/d_before.yml"; fa13="$TMP/d_after.yml"
-printf 'name: p\nversion: 1.2\nx: old\n' > "$fb13"
-printf 'name: p\nversion: 1.2\nx: new\n' > "$fa13"
-if "$SCRIPT" bump-version "$fa13" "$fb13" >/dev/null 2>&1; then
-  ng "fail-fast on malformed version line (not strict X.Y.Z)"
-else
-  ok "fail-fast on malformed version line (not strict X.Y.Z)"
-fi
-
-# 16. gh 解決の成功系: releases/latest → commits/<tag> で superpowers / serena を解決する（npm 系は env 注入）
+# 10. gh 解決の成功系: releases/latest → commits/<tag>
 GHSTUB="$TMP/ghstub"; mkdir -p "$GHSTUB"
 cat > "$GHSTUB/gh" <<'SH'
 #!/usr/bin/env bash
 # args: api <path> --jq <query>
-path="$2"
-case "$path" in
-  repos/obra/superpowers/releases/latest) echo "v9.9.9" ;;
+case "$2" in
   repos/oraios/serena/releases/latest) echo "v9.9.9" ;;
-  repos/obra/superpowers/commits/*) echo "abcdef0123456789abcdef0123456789abcdef01" ;;
-  repos/oraios/serena/commits/*) echo "abcdef0123456789abcdef0123456789abcdef01" ;;
+  repos/oraios/serena/commits/v9.9.9) echo "abcdef0123456789abcdef0123456789abcdef01" ;;
   *) exit 1 ;;
 esac
 SH
 chmod +x "$GHSTUB/gh"
-GHSHA=abcdef0123456789abcdef0123456789abcdef01
-bf14="$TMP/base14.yml"; make_base "$bf14"
-f14="$TMP/mcp14.yml"; make_mcp "$f14"
-if ( PATH="$GHSTUB:$PATH"; unset APM_PINS_SUPERPOWERS_SHA APM_PINS_SERENA_SHA
-     APM_BASE_FILE="$bf14" APM_MCP_FILE="$f14" APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_CHROME_VERSION=9.9.9 "$SCRIPT" update >/dev/null ); then
-  if grep -q "obra/superpowers#$GHSHA" "$bf14" \
-    && grep -q "oraios/serena@$GHSHA" "$f14"; then
-    ok "gh tag->sha resolution (releases/latest + commits/<tag>) resolves superpowers/serena"
-  else
-    ng "gh tag->sha resolution (releases/latest + commits/<tag>) resolves superpowers/serena"
-  fi
+f="$TMP/mcp10.yml"; make_mcp "$f"
+if ( unset APM_PINS_SERENA_SHA
+     PATH="$GHSTUB:$PATH" APM_MCP_FILE="$f" APM_PINS_CONTEXT7_VERSION=9.9.9 APM_PINS_CHROME_VERSION=9.9.9 \
+       "$SCRIPT" update >/dev/null ) \
+  && grep -q 'oraios/serena@abcdef0123456789abcdef0123456789abcdef01' "$f"; then
+  ok "gh tag->sha resolution for serena"
 else
-  ng "gh-stubbed update command failed unexpectedly (test 16 setup)"
+  ng "gh tag->sha resolution for serena"
+fi
+
+# 11. render-body: 変化した pin だけが出て、版は切り詰めず、SHA は 7 桁に短縮する
+b="$TMP/before.yml"; make_mcp "$b"
+f="$TMP/mcp11.yml"; make_mcp "$f"
+perl -i -pe "s/context7-mcp\@3\.2\.0/context7-mcp\@13.20.30/; s/$SHA_OLD/$SHA_NEW/" "$f"
+if out="$(APM_MCP_FILE="$f" "$SCRIPT" render-body "$b")" \
+  && grep -qF '| context7 | `3.2.0` | `13.20.30` |' <<<"$out" \
+  && grep -qF '| serena | `acee002` | `1111111` |' <<<"$out" \
+  && ! grep -q 'chrome-devtools' <<<"$out"; then
+  ok "render-body shows only changed pins"
+else
+  ng "render-body shows only changed pins"
+fi
+
+# 12. render-body: 変化なし
+if out="$(APM_MCP_FILE="$b" "$SCRIPT" render-body "$b")" && ! grep -q '^|' <<<"$out"; then
+  ok "render-body without changes has no table"
+else
+  ng "render-body without changes has no table"
 fi
 
 echo "== $pass passed, $fail failed =="

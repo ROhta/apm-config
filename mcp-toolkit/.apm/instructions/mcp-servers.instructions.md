@@ -30,7 +30,7 @@ mcp-toolkit に宣言された MCP サーバーが Claude Code / Codex CLI / Git
 self-defined でも auto-trust される。`--trust-transitive-mcp` は不要 (付けても無害)。
 
 `chrome-devtools` は上流のプラグイン (`ChromeDevTools/chrome-devtools-mcp`) を参照せず、MCP だけを定義する。
-上流が Agent Plugins 形式になり、apm 0.35 はその MCP を Claude Code / Codex CLI に展開しないため。
+上流が Agent Plugins 形式で、apm はその MCP を Claude Code / Codex CLI に展開しないため（1.0.2 で確認）。
 上流プラグイン同梱のスキル (chrome-devtools / debug-optimize-lcp 等) は配布しない。
 
 ## バージョン固定方針
@@ -62,7 +62,7 @@ MCP サーバーは **APM 公式レジストリ (`apm mcp install <registry-id>`
 ここで `<registry-id>` はレジストリ項目 ID (例: `io.github.upstash/context7`)、
 `<name>` は self-defined 時に付ける任意のローカル登録名 (例: `context7`) を指す。
 
-- **版を固定できない**: レジストリ項目に固定可能なバージョンが無い (`apm mcp show <registry-id>` の
+- **版を固定できない**: apm 1.0.2 では、レジストリ登録の `version` を指定しても展開後の設定に反映されない。レジストリ項目に固定可能なバージョンが無い (`apm mcp show <registry-id>` の
   Version が Unknown 等)。本 toolkit は `@latest` を禁じ具体版 / コミット SHA で固定するため、
   `--mcp-version` で固定できないものは self-defined にする。
 - **解決結果が意図と異なる**: レジストリが別パッケージ・別ソース・別トランスポートに解決する
@@ -76,10 +76,10 @@ self-defined の登録形式はトランスポートで異なる。**stdio** は
 (`apm.yml` では `transport: <t>` + `url`。例: deepwiki は `transport: http` +
 `url: https://mcp.deepwiki.com/mcp`)。いずれも `apm.yml` では `registry: false` を付ける。
 
-レジストリで登録する場合も `--mcp-version` で必ず版を固定する (固定不可なら上記により self-defined)。
+レジストリで登録する場合も `--mcp-version` で必ず版を固定し、展開後の `.mcp.json` に版が入ることを確かめる (固定不可なら上記により self-defined)。
 登録前に `apm mcp show <registry-id>` で「解決先パッケージ・トランスポート・版・要求 env」を確認すること。
 
-#### 現行サーバーの登録方式 (2026-07 時点、apm 0.24.x の `apm mcp show` で検証)
+#### 現行サーバーの登録方式 (レジストリ項目の内容は 2026-07 時点)
 
 `context7` / `serena` / `deepwiki` はレジストリでは上記の担保要件を満たせないため self-defined を維持し、`chrome-devtools` も self-defined で直接定義する。
 
@@ -88,7 +88,7 @@ self-defined の登録形式はトランスポートで異なる。**stdio** は
 | `context7`        | self-defined  | レジストリ項目 `io.github.upstash/context7` は版が Unknown で固定不可、かつ `CONTEXT7_API_KEY` を要求して非対話実行が中断する。self-defined (`npx -y @upstash/context7-mcp@<ver>`) はキー不要で版固定可。 |
 | `serena`          | self-defined  | レジストリ項目 `oraios/serena` は PyPI 版 (`uvx serena`) に解決し版固定不可。本 toolkit は git コミット SHA (`git+https://github.com/oraios/serena@<sha>`) で byte 単位の再現性を担保する。(かつてレジストリが `uvx ide-assistant` へ誤解決した経緯があるが現在は解消済み。) |
 | `deepwiki`        | self-defined  | レジストリ項目 `cognitionai/deepwiki` は SSE エンドポイント (`/sse`) を返す。本 toolkit は streamable-http (`/mcp`) を使う (Codex アダプタが SSE を受理しないため)。 |
-| `chrome-devtools` | self-defined  | npm の `chrome-devtools-mcp@<ver>` で版固定する (`npx -y`)。上流プラグイン経由は apm 0.35 が Claude / Codex に展開しない。 |
+| `chrome-devtools` | self-defined  | npm の `chrome-devtools-mcp@<ver>` で版固定する (`npx -y`)。上流プラグイン経由は apm が Claude / Codex に展開しない。 |
 
 ## 生成物の場所
 
@@ -96,6 +96,5 @@ self-defined の登録形式はトランスポートで異なる。**stdio** は
 
 | パス                 | 対応 IDE                    |
 | -------------------- | --------------------------- |
-| `.mcp.json`          | Claude Code (project scope) |
-| `.github/mcp.json`   | GitHub Copilot (CLI)。apm 0.29 以降 `.vscode/mcp.json` (VS Code) は生成されない |
+| `.mcp.json`          | Claude Code (project scope) / GitHub Copilot (CLI) |
 | `.codex/config.toml` | Codex CLI                   |

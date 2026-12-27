@@ -32,8 +32,8 @@ dependencies:
 その後 consumer 側で以下を実行する。
 
 ```bash
-apm install   # 依存を apm_modules/ に取得し .github/instructions/・.claude/rules/・.claude/settings.json・.agents/skills/ 等へ展開
-apm compile   # AGENTS.md 等を生成
+apm install   # 依存を apm_modules/ に取得し .github/instructions/・.claude/rules/・.claude/skills/・.agents/skills/・.mcp.json 等へ展開
+apm compile   # AGENTS.md と、それを読み込む CLAUDE.md を生成
 ```
 
 - 参照は `#main` を推奨。`apm.lock.yaml`（consumer 側でコミット）が解決済み
@@ -48,15 +48,39 @@ apm compile   # AGENTS.md 等を生成
 
 ## 更新フロー
 
-上流依存 pin（superpowers / chrome-devtools / serena / context7）の追従は
-`.github/workflows/apm-update.yml` が**週次（月曜）+ 手動**で自動化する。更新があれば
-`chore/apm-deps-update` ブランチにローリング PR を作るので、通常は手動編集不要。
-手動で追従・確認したい場合は以下の従来手順も使える。
+上流依存 pin の追従は次の 2 つが自動化し、更新があれば PR を作る。通常は手動編集不要。
+
+- **superpowers**（`base/`）: Dependabot の `apm` エコシステム（毎週金曜）。
+- **chrome-devtools / serena / context7**（`mcp-toolkit/`）: `.github/workflows/apm-update.yml`
+  （毎週月曜 + 手動）。Dependabot は MCP の定義を更新しないため、独自に追従する。
+
+各パッケージの `version` は配信の解決に使われない。pin の更新だけなら据え置き、内容を変えるときに上げる。
+
+手動で変更する場合は次の手順を使う。
 
 1. 本リポジトリの `base/` や `mcp-toolkit/` を編集し、ブランチ + PR でマージ。
    - context7 / serena / chrome-devtools は `dependencies.mcp` のバージョン / コミット SHA を直接編集して pin を上げる。
-2. 各 consumer で `apm install --update && apm compile` を実行し、
+2. 各 consumer で `apm update --yes && apm compile && apm install` を実行し、
    `apm.lock.yaml` の差分をコミットする。
+
+## apm 0.35 以前から 1 系へ上げる
+
+0.35 は 1 系が書く `apm.lock.yaml`（v4）を読めない。`mise.toml` と `apm.lock.yaml` を同じ PR で更新し、
+使っている端末もすべて上げる。ロックファイルは新しく clone した場所で作る。
+
+インストール済みの作業ツリーには superpowers の古いフックが残る。次を消してから `apm install` をやり直す。
+
+```bash
+rm -rf .claude/hooks/superpowers .codex/hooks/superpowers \
+  .github/hooks/scripts/superpowers .github/hooks/superpowers-hooks.json
+```
+
+## superpowers の参照方法
+
+`obra/superpowers/skills` を参照し、スキルだけを配信する。リポジトリ全体を参照すると、同梱の
+`hooks/hooks-cursor.json` が apm 0.36 以降で Codex 向けの配信エラーになり、`apm install` 全体が失敗する。
+セッション開始時のフックは配信されないため、代わりに base の local-dev-workflow が
+`using-superpowers` を読むよう指示する。
 
 ## pin ポリシー（mcp-toolkit）
 
@@ -74,5 +98,5 @@ MCP サーバー本体のバージョンまで固定するため、原則 `depen
 
 - **semgrep は配布しない。** 上流 MCP が Claude Code 専用 hooks に依存するため。必要なリポジトリが個別導入する。
 - **deepwiki は streamable-http（`/mcp`）を使う。** codex アダプタが SSE を受理しないため。
-- **chrome-devtools は上流プラグインを参照せず MCP だけを定義する。** 上流が Agent Plugins 形式で、apm 0.35 は
-  その MCP を Claude / Codex に展開しないため。上流プラグイン同梱のスキルは配布しない。
+- **chrome-devtools は上流プラグインを参照せず MCP だけを定義する。** 上流が Agent Plugins 形式で、apm は
+  その MCP を Claude / Codex に展開しないため（1.0.2 で確認）。上流プラグイン同梱のスキルは配布しない。

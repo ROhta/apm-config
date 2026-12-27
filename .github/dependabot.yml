@@ -18,3 +18,17 @@ updates:
         update-types:
           - "version-update:semver-patch"
           - "version-update:semver-minor"
+  # base/apm.yml の superpowers。MCP の pin は対象外のため apm-update.yml が追従する
+  - package-ecosystem: "apm"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "10:00"
+      timezone: "Asia/Tokyo"
+    directory: "/base"
+    labels:
+      - "dependencies"
+    open-pull-requests-limit: 10
+    pull-request-branch-name:
+      separator: "_"
+    rebase-strategy: "auto"
