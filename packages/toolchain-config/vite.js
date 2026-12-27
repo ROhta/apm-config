@@ -50,3 +50,9 @@ export const fmt = {
 	// apm.lock.yaml と AGENTS.md / CLAUDE.md は apm が書式を決める
 	ignorePatterns: ["node_modules/", "apm_modules/", ".agents/", ".claude/", ".codex/", ".remember/", "**/AGENTS.md", "**/CLAUDE.md", "LICENSE", "pnpm-lock.yaml", "apm.lock.yaml"],
 }
+
+/** コミット時に vp staged が実行する処理。 */
+export const staged = {
+	"*.{ts,tsx,mjs,cjs}": ["vp lint --fix", "vp fmt"],
+	"*.{html,css,json,md,yml,yaml}": "vp fmt",
+}

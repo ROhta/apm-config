@@ -52,7 +52,6 @@ jobs:
           repository: ${{ github.repository_owner }}/${{ matrix.repository }}
           path: consumer
           persist-credentials: false
-      # 利用側の mise.toml が固定する版で、ロックファイルを作り直す
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           version: 2026.12.18
@@ -60,7 +59,7 @@ jobs:
           working_directory: consumer
       - name: Sync
         env:
-          GITHUB_TOKEN: ${{ github.token }} # apm が GitHub の API 制限を避けるため（読み取りのみ）
+          GITHUB_TOKEN: ${{ github.token }} # apm が GitHub の API 制限を避けるため
         run: node source/scripts/sync-consumer.mjs consumer
       # 書き込めるトークンは、同期の処理が終わってから対象のリポジトリだけに発行する
       - id: app-token

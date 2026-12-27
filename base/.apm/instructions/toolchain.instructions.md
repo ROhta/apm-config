@@ -11,8 +11,10 @@ applyTo: "**/{mise.toml,mise.lock,package.json,pnpm-lock.yaml,pnpm-workspace.yam
 
 - ツールのバージョンは `mise.toml` を唯一の基準 (SSoT) とする。README、指示、ワークフローに具体的なバージョンを複写しない。
 - バージョンを上げるときは `mise.toml` を編集し、`mise install` を実行する。`mise.lock` も同じコミットに含める。
-- `mise.lock` にプラットフォーム別の URL とチェックサムが残っていることを、更新の前後で比べる。`mise install` だけでは消えることがある。消えた場合は `mise lock <tool> -p <platforms>` で作り直す。
-- Vercel や Terraform Cloud のように mise が届かない環境は、バージョンを別に持つ。対象と合わせ方は各リポジトリの setup 系 instructions に書く。
+- `mise.lock` にプラットフォーム別の URL とチェックサムが残っていることを、更新の前後で比べる。`mise install` だけでは消えることがある。消えた場合は次のコマンドで作り直す。CI の `mise install --locked` は、linux-x64 の URL がないと失敗する。
+  - pnpm: `mise lock pnpm -p linux-arm64,linux-x64,linux-x64-musl,macos-arm64,windows-x64`
+  - その他: `mise lock <tool> -p linux-arm64,linux-arm64-musl,linux-x64,linux-x64-musl,macos-arm64,macos-x64,windows-x64`
+- Vercel や Terraform Cloud のように mise が届かない環境は、バージョンを別に持つ。対象と合わせ方は各リポジトリの setup 系 instructions に書く。`package.json` の `packageManager` と `mise.toml` の pnpm の一致は、`mise run check-versions` で検証する。
 
 ## ローカル環境
 

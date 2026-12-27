@@ -24,3 +24,5 @@ export declare const fmt: {
 	sortPackageJson: boolean
 	ignorePatterns: string[]
 }
+
+export declare const staged: Record<string, string | string[]>

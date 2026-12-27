@@ -21,10 +21,10 @@ apm が配信するのは AI エージェント向けのファイルだけなの
 
 | 場所 | 内容 | 共有の仕組み |
 | --- | --- | --- |
-| `packages/toolchain-config/` | 整形・lint の土台と tsconfig の共通値 | pnpm の Git 依存 |
+| `packages/toolchain-config/` | 整形・lint・コミット時の処理の土台と tsconfig の共通値 | pnpm の Git 依存 |
 | `.github/actions/` | node / pnpm の導入とキャッシュ、依存の脆弱性検査 | GitHub Actions の composite action |
 | `.github/workflows/reusable-*.yml` | 放置 Issue / PR の整理、Dependabot の自動マージ | GitHub Actions の再利用ワークフロー |
-| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、mise の apm タスク、`.gitignore` の APM 部分のひな形 | `sync-consumers.yml` が写す（下記「更新フロー」） |
+| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、mise の共通タスク、`.gitignore` の共通部分のひな形 | `sync-consumers.yml` が写す（下記「更新フロー」） |
 
 ## consumer 側の使い方
 
@@ -70,12 +70,13 @@ pnpm add -D "@rohta/toolchain-config@github:ROhta/apm-config#<commit-sha>&path:/
 
 ```ts
 // vite.config.ts
-import {fmt, lint} from "@rohta/toolchain-config/vite"
+import {fmt, lint, staged} from "@rohta/toolchain-config/vite"
 import {defineConfig} from "vite-plus"
 
 export default defineConfig({
 	lint: {...lint, ignorePatterns: [...lint.ignorePatterns, "dist/**"]},
 	fmt: {...fmt, ignorePatterns: [...fmt.ignorePatterns, "dist/"]},
+	staged,
 })
 ```
 
@@ -125,7 +126,7 @@ apm-config の変更は `.github/workflows/sync-consumers.yml` が各 consumer �
 
 - **指示・スキル・MCP**: `apm.lock.yaml`（SHA で固定している場合は `apm.yml` も）を更新する。
 - **共通設定・Actions・再利用ワークフロー**: コミット SHA の参照を更新する。参照先の中身が変わったときだけ進める。
-- **共通ファイルのひな形**: PR テンプレート・`release.yml`・Copilot 向けスタブ・mise の apm タスク（`mise run apm-sync`）は丸ごと上書きする。`.gitignore` は
+- **共通ファイルのひな形**: PR テンプレート・`release.yml`・Copilot 向けスタブ・mise の共通タスク（`apm-sync` と `check-versions`）は丸ごと上書きする。`.gitignore` は
   `# >>> apm-config` から `# <<< apm-config` までを置き換える。
 
 書き込みには GitHub App（Contents・Pull requests・Workflows の書き込み権限）を使う。Client ID を変数 `SYNC_APP_CLIENT_ID`、
