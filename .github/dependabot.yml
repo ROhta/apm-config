@@ -6,7 +6,9 @@ updates:
       day: "friday"
       time: "10:00"
       timezone: "Asia/Tokyo"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     labels:
       - "dependencies"
     open-pull-requests-limit: 10

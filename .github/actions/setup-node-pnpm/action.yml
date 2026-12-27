@@ -1,0 +1,40 @@
+name: "Setup Node and pnpm"
+description: "mise.toml の node / pnpm を導入し、pnpm ストアをキャッシュして依存をインストールする"
+
+inputs:
+  mise-directory:
+    description: "mise.toml のあるディレクトリ"
+    required: false
+    default: "."
+  working-directory:
+    description: "pnpm install を実行するディレクトリ"
+    required: false
+    default: "."
+  cache-dependency-path:
+    description: "pnpm-lock.yaml のパス（リポジトリルート相対）"
+    required: false
+    default: "pnpm-lock.yaml"
+
+runs:
+  using: "composite"
+  steps:
+    # mise 本体の版は pnpm の取得とロックファイルの解釈に影響するため固定する
+    - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      with:
+        version: 2026.7.14
+        install_args: "node pnpm"
+        working_directory: ${{ inputs.mise-directory }}
+    - name: Get pnpm store directory
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: echo "PNPM_STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.PNPM_STORE_PATH }}
+        key: ${{ runner.os }}-pnpm-store-${{ hashFiles(inputs.cache-dependency-path) }}
+        restore-keys: |
+          ${{ runner.os }}-pnpm-store-
+    - name: Install Dependencies
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: pnpm install --frozen-lockfile

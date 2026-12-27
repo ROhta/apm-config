@@ -1,0 +1,18 @@
+{
+  "name": "@rohta/toolchain-config",
+  "version": "1.0.0",
+  "description": "ROhta の TypeScript リポジトリ共通の Vite+ / tsconfig 設定",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./vite": {
+      "types": "./vite.d.ts",
+      "default": "./vite.js"
+    },
+    "./tsconfig.json": "./tsconfig.json"
+  },
+  "dependencies": {
+    "@tsconfig/strictest": "^2.0.9"
+  }
+}

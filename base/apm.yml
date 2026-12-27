@@ -1,6 +1,6 @@
 name: apm-config-base
-version: 1.5.0
-description: ROhta 全リポジトリ共通の AI エージェント指示（言語・PR レビュー）と superpowers スキル
+version: 1.6.0
+description: ROhta 全リポジトリ共通の AI エージェント指示（言語・PR・開発フロー・ツール管理）と共通スキル
 author: ROhta
 license: GPL-3.0-or-later
 type: instructions

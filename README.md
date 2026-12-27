@@ -12,9 +12,19 @@ ROhta の各リポジトリで共通する [APM](https://microsoft.github.io/apm
 
 | サブパッケージ | 内容 | 主な利用先 |
 | --- | --- | --- |
-| `base/` | 言語ルール・PR レビュー観点、APM 運用・プラグイン管理、開発/リリースフロー、ローカル開発ワークフロー・PR レビュー応答ループの共通 instructions と superpowers スキル | 全リポジトリ |
+| `base/` | 言語ルール・PR レビュー観点、ブランチ/コミット/PR の規則、mise によるツール管理、APM 運用・プラグイン管理、開発/リリースフロー、ローカル開発ワークフロー・PR レビュー応答ループの共通 instructions と、superpowers・common-files スキル | 全リポジトリ |
 | `mcp-toolkit/` | context7 / serena / deepwiki / chrome-devtools（すべて `dependencies.mcp` 直接定義）の pin を一元管理、MCP サーバー運用ルール instructions | MCP を使うリポジトリ |
 | `speckit/` | Spec Kit 機能開発フローと Spec Kit × APM 連携の instructions | Spec Kit を使うリポジトリ |
+| `typescript/` | Vite+（lint・整形・テスト）と、TypeScript の tsconfig・記法の方針の instructions | TypeScript を使うリポジトリ |
+
+apm が配信するのは AI エージェント向けのファイルだけなので、それ以外の共通設定は次の場所に置き、別の仕組みで共有する。
+
+| 場所 | 内容 | 共有の仕組み |
+| --- | --- | --- |
+| `packages/toolchain-config/` | 整形・lint の土台と tsconfig の共通値 | pnpm の Git 依存 |
+| `.github/actions/` | node / pnpm の導入とキャッシュ、依存の脆弱性検査 | GitHub Actions の composite action |
+| `.github/workflows/reusable-*.yml` | 放置 Issue / PR の整理、Dependabot の自動マージ | GitHub Actions の再利用ワークフロー |
+| `base/.apm/skills/common-files/` | PR テンプレート、`release.yml`、Copilot 向けスタブ、`.gitignore` の APM 部分のひな形 | スキルとして配信し、エージェントが写す（自動では同期しない） |
 
 ## consumer 側の使い方
 
@@ -25,6 +35,7 @@ dependencies:
   apm:
     - ROhta/apm-config/base#main
     - ROhta/apm-config/mcp-toolkit#main   # MCP が必要なリポジトリのみ
+    - ROhta/apm-config/typescript#main    # TypeScript のリポジトリのみ
   mcp:
     - # リポジトリ固有の MCP はここに個別記載（例: storybook）
 ```
@@ -45,6 +56,58 @@ apm compile   # AGENTS.md と、それを読み込む CLAUDE.md を生成
   serena / deepwiki / chrome-devtools）が残っていると MCP サーバーが二重起動する。
   プロジェクト側に一本化するならユーザーレベルのプラグイン・設定をアンインストール
   すること。
+
+## 共通設定の使い方
+
+### 整形・lint・tsconfig（`packages/toolchain-config`）
+
+コミット SHA を指定して追加する。更新するときは、新しい SHA で同じコマンドを実行する。
+
+```bash
+pnpm add -D "@rohta/toolchain-config@github:ROhta/apm-config#<commit-sha>&path:/packages/toolchain-config"
+```
+
+```ts
+// vite.config.ts
+import {fmt, lint} from "@rohta/toolchain-config/vite"
+import {defineConfig} from "vite-plus"
+
+export default defineConfig({
+	lint: {...lint, ignorePatterns: [...lint.ignorePatterns, "dist/**"]},
+	fmt: {...fmt, ignorePatterns: [...fmt.ignorePatterns, "dist/"]},
+})
+```
+
+`tsconfig.json` では `"extends": "@rohta/toolchain-config/tsconfig.json"` を指定する。`@tsconfig/strictest` はこのパッケージが読み込むため、consumer の依存から外してよい。
+
+### GitHub Actions
+
+参照はコミット SHA で固定する。
+
+```yaml
+steps:
+  - uses: actions/checkout@<commit-sha>
+  - uses: ROhta/apm-config/.github/actions/setup-node-pnpm@<commit-sha>
+    with:
+      # いずれも省略可。既定はリポジトリルート
+      mise-directory: app
+      working-directory: app
+      cache-dependency-path: app/pnpm-lock.yaml
+```
+
+```yaml
+on:
+  schedule:
+    - cron: "0 0 1 * *"
+permissions:
+  issues: write
+  pull-requests: write
+jobs:
+  stale:
+    uses: ROhta/apm-config/.github/workflows/reusable-stale.yml@<commit-sha>
+```
+
+`reusable-dependabot-merge.yml` は、呼び出すジョブに `contents: write` と `pull-requests: write` が必要。必須チェックのないリポジトリでは、検証ジョブを `needs` に指定する（ファイル冒頭のコメントを参照）。
 
 ## 更新フロー
 

@@ -1,0 +1,24 @@
+# APM の生成物（apm install / apm compile で再生成する。ひな形: ROhta/apm-config の common-files スキル）
+apm_modules/
+AGENTS.md
+CLAUDE.md
+.agents/skills/
+.claude/agents/
+.claude/apm-hooks.json
+.claude/commands/
+.claude/hooks/
+.claude/rules/
+.claude/settings.json
+.claude/skills/
+.codex/
+.mcp.json
+.vscode/mcp.json
+.github/agents/
+.github/copilot/
+.github/hooks/
+.github/mcp.json
+.github/prompts/
+# クラウドの Copilot Code Review に届けるため、base 由来の 2 ファイルだけ追跡する
+.github/instructions/*
+!.github/instructions/pr-review.instructions.md
+!.github/instructions/language.instructions.md

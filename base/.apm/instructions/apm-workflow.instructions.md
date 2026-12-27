@@ -27,6 +27,8 @@ APM CLI 本体 (`apm` バイナリ) のバージョンは `mise.toml` (`github:m
 | `.github/instructions/` のその他 (`*.instructions.md`) | `apm install` で生成。SoT は `.apm/` にあり重複のため追跡しない | ❌ 追跡しない |
 | `.claude/rules/*.md` | `apm install` で生成 (Claude Code 用。`applyTo` で対象パスを絞った指示のみ) | ❌ 追跡しない |
 | `CLAUDE.md` / `AGENTS.md` (各所) | `apm compile` で生成。常時適用の指示は `AGENTS.md` に入り、`CLAUDE.md` は `@AGENTS.md` で読み込む | ❌ 追跡しない |
+| `.apm/agents/*.agent.md` | サブエージェント定義の Source of Truth (使うリポジトリのみ。人間が編集する)。frontmatter に `description` を書く (`name` は任意) | ✅ 追跡する |
+| `.claude/agents/`, `.codex/agents/`, `.github/agents/` | `apm install` が `.apm/agents/` から生成する | ❌ 追跡しない |
 | `apm.lock.yaml` | `apm install` で生成 (整合性検証・オーファン検出・厳密な再現性のため例外的に追跡) | ✅ 追跡する |
 | `.mcp.json` | `apm install` で生成 (Claude Code / GitHub Copilot CLI 共通の MCP 設定) | ❌ 追跡しない |
 | `.codex/config.toml` | `apm install` で生成 (Codex CLI MCP 設定) | ❌ 追跡しない |
@@ -46,6 +48,8 @@ apm compile   # CLAUDE.md / AGENTS.md を更新
 `applyTo` を常時適用に変えた直後や、0.35 以前から 1 系へ上げた直後は、続けて `apm install` をもう一度実行する。`AGENTS.md` へ移った指示の古いコピーが `.claude/rules/` から消える。
 
 生成物のうち `apm.lock.yaml` と `.github/instructions/{pr-review,language}.instructions.md` (クラウド Copilot 経路確保のための base 由来例外) は追跡対象としてコミットする。それ以外の生成物 (`.github/instructions/` の他ファイル・`CLAUDE.md` / `AGENTS.md` / `.claude/rules/` など) は `.gitignore` 対象のためコミットには含まれない。
+
+PR テンプレート・`release.yml`・Copilot 向けスタブ・`.gitignore` の APM 部分は apm では直接配信できない。ひな形は base の `common-files` スキルにある。新しいリポジトリを用意するときや、ひな形を直したときに、このスキルで各リポジトリへ写す。
 
 MCP サーバーの追加・運用手順は mcp-servers ルールを、APM プラグイン (Skills / commands 等) の追加・運用手順は apm-plugins ルールを参照。
 
