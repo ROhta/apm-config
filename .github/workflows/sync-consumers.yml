@@ -30,17 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - repository: bingo
-            tools: "node pnpm github:microsoft/apm"
-          - repository: bingo_next
-            tools: "node pnpm github:microsoft/apm"
-          - repository: wine_record
-            tools: "node pnpm github:microsoft/apm"
-          - repository: bingo_mcp
-            tools: "node pnpm github:microsoft/apm"
-          - repository: company_analysis
-            tools: "github:microsoft/apm"
+        repository: [bingo, bingo_next, wine_record, bingo_mcp, company_analysis]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,10 +45,11 @@ jobs:
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           version: 2026.12.18
-          install_args: ${{ matrix.tools }}
+          install_args: "github:microsoft/apm"
           working_directory: consumer
       - name: Sync
         env:
+          MISE_LOCKED: "1" # pnpm を入れるときに mise.lock を書き換えないため
           GITHUB_TOKEN: ${{ github.token }} # apm が GitHub の API 制限を避けるため
         run: node source/scripts/sync-consumer.mjs consumer
       # 書き込めるトークンは、同期の処理が終わってから対象のリポジトリだけに発行する

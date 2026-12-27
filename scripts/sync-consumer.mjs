@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // apm-config の内容を、利用側リポジトリの作業ツリーへ反映する。コミットと PR の作成は呼び出し側が行う。
-// 共通ファイルのひな形を写し、SHA で固定した参照は中身が変わったときだけ HEAD へ進める（PATH に apm と pnpm が必要）。
+// 共通ファイルのひな形を写し、SHA で固定した参照は中身が変わったときだけ HEAD へ進める（PATH に apm と mise が必要）。
 import {execFileSync, spawnSync} from "node:child_process"
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs"
 import {dirname, join, resolve} from "node:path"
@@ -99,7 +99,9 @@ export const sync = (source, consumer) => {
 
 	for (const file of tracked("package.json", "**/package.json")) {
 		if (bump(file, /github:ROhta\/apm-config#(?<sha>[0-9a-f]{40})&path:\/(?<path>[^"]+)/gi)) {
-			run(join(consumer, dirname(file)), "pnpm", "install", "--lockfile-only", "--ignore-scripts")
+			// pnpm の版は package.json の場所で決まる。ルートの mise.toml に pnpm がないリポジトリもある
+			const install = ["pnpm", "install", "--lockfile-only", "--ignore-scripts"]
+			run(join(consumer, dirname(file)), "mise", "exec", "node", "pnpm", "--", ...install)
 		}
 	}
 }

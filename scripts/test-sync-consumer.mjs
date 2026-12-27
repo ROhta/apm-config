@@ -44,9 +44,9 @@ beforeEach(() => {
 		git(dir, "init", "-q")
 	}
 	writeFileSync(calls, "")
-	// apm と pnpm は呼び出しだけを記録する
+	// apm と mise は呼び出しだけを記録する
 	const bin = join(root, `bin-${count}`)
-	for (const name of ["apm", "pnpm"]) {
+	for (const name of ["apm", "mise"]) {
 		put(bin, name, `#!/bin/sh\necho "${name} $* @$(basename "$PWD")" >> "${calls}"\n`)
 		execFileSync("chmod", ["+x", join(bin, name)])
 	}
@@ -98,7 +98,7 @@ test("共通設定のパッケージが変わると、package.json の参照と 
 	sync(source, consumer)
 
 	assert.match(read("app/package.json"), new RegExp(`#${head}&path:/packages/toolchain-config"`))
-	assert.equal(readFileSync(calls, "utf8"), "pnpm install --lockfile-only --ignore-scripts @app\n")
+	assert.equal(readFileSync(calls, "utf8"), "mise exec node pnpm -- pnpm install --lockfile-only --ignore-scripts @app\n")
 })
 
 test("指示が変わると apm のロックを更新する", () => {
